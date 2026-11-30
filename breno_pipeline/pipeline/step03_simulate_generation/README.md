@@ -102,4 +102,4 @@ By default every panel that fits is placed (team decision, 15 Nov 2026: fill the
 python -m step03_simulate_generation.shade_yield --lat 41.404361 --lon 2.2 --laz-dir data\lidar --usable data\roof\cep9_yellow_usable.geojson --panel cep9_540 --layout neat --case cep9 --out data\pv\cep9_institut_ew
 ```
 
-This needs internet for Catastro (the building lookup); the LiDAR and the PVGIS typical year are local. Result: 540 W neat blocks, 91 panels, 49.14 kWp, 62,150 kWh a year, against the real 108 panels and 73,750 kWh.
+This needs internet for Catastro (the building lookup); the LiDAR and the PVGIS typical year are local. Result (30 Nov 2026, after Breno's second photo check): 540 W neat blocks, 95 panels, 51.30 kWp, 64,789 kWh a year, against the real 108 panels and 73,750 kWh (27 Nov: 91 panels, 62,150 kWh).

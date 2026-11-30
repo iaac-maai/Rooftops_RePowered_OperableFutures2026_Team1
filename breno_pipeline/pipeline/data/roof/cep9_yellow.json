@@ -8,14 +8,14 @@
   },
   "roof": {
     "method": "lidar + photo (existing panels)",
-    "usable_area_m2": 610.5,
+    "usable_area_m2": 624.5,
     "free_area_m2": 938.2,
     "obstacle_area_m2": 113.8,
-    "existing_panels_m2": 268.5,
+    "existing_panels_m2": 280.1,
     "confidence": "medium",
     "lower_roof_m2": 0.0,
     "excluded": null,
-    "existing_panels_estimate": 91,
+    "existing_panels_estimate": 95,
     "existing_panels_estimate_note": "per rectangle: panels per row x rows, pitch 2.33 m along the row and 1.30 m across (540 W CEP9 real, 2.28 x 1.13 m)",
     "existing_panels_pixels_m2": 291.1,
     "existing_panel_rectangles": [
@@ -57,8 +57,8 @@
       {
         "corners": [
           [
-            433130.36,
-            4583942.98
+            433132.18,
+            4583941.53
           ],
           [
             433123.11,
@@ -69,24 +69,25 @@
             4583944.83
           ],
           [
-            433127.25,
-            4583939.06
+            433129.07,
+            4583937.61
           ],
           [
-            433130.36,
-            4583942.98
+            433132.18,
+            4583941.53
           ]
         ],
         "angle_deg": 141.5,
-        "length_m": 9.27,
-        "width_m": 5.01,
-        "area_m2": 46.4,
-        "panels_per_row": 4,
+        "length_m": 11.59,
+        "width_m": 5.0,
+        "area_m2": 58.0,
+        "panels_per_row": 5,
         "rows": 4,
-        "panels_estimate": 16,
-        "fill_share": 0.95,
+        "panels_estimate": 20,
+        "fill_share": null,
         "snapped": true,
-        "lidar_ripple_m": 0.067,
+        "manual": "Institut rectangle 2 extended south-east over the lower part of old rectangle 4: 5 panels per row (was 4), same 4 rows and width; length snapped to whole 540 W panels (5 x 2.329 m - 0.05 m = 11.59 m) [Breno, visual check of the ICGC aerial photo, 30 Nov 2026]",
+        "lidar_ripple_m": 0.068,
         "raised_share": 0.0
       },
       {
@@ -160,7 +161,43 @@
         "raised_share": 0.0
       }
     ],
-    "existing_panel_rectangles_dropped": [
+    "existing_panel_rectangles_dropped": [],
+    "existing_panel_rectangles_superseded": [
+      {
+        "corners": [
+          [
+            433130.36,
+            4583942.98
+          ],
+          [
+            433123.11,
+            4583948.75
+          ],
+          [
+            433120.0,
+            4583944.83
+          ],
+          [
+            433127.25,
+            4583939.06
+          ],
+          [
+            433130.36,
+            4583942.98
+          ]
+        ],
+        "angle_deg": 141.5,
+        "length_m": 9.27,
+        "width_m": 5.01,
+        "area_m2": 46.4,
+        "panels_per_row": 4,
+        "rows": 4,
+        "panels_estimate": 16,
+        "fill_share": 0.95,
+        "snapped": true,
+        "lidar_ripple_m": 0.067,
+        "raised_share": 0.0
+      },
       {
         "corners": [
           [
@@ -195,7 +232,7 @@
         "snapped": true,
         "lidar_ripple_m": 0.142,
         "raised_share": 0.12,
-        "dropped_because": "not_panels.csv: not panels: checked by eye, Breno 27 Nov 2026 (Institut Quatre Cantons, step 02 rectangle 4 on data/roof/cep9_yellow_existing_numbered.png: narrow rectangle next to the middle-left panel block)"
+        "dropped_because": "rough: LiDAR ripple 0.14 m and 12% of it more than 0.1 m above the roof"
       },
       {
         "corners": [
@@ -231,7 +268,96 @@
         "snapped": false,
         "lidar_ripple_m": 0.117,
         "raised_share": 0.31,
-        "dropped_because": "not_panels.csv: not panels: checked by eye, Breno 27 Nov 2026 (Institut Quatre Cantons, step 02 rectangle 7 on data/roof/cep9_yellow_existing_numbered.png: small square in the middle)"
+        "dropped_because": "rough: LiDAR ripple 0.12 m and 31% of it more than 0.1 m above the roof"
+      }
+    ],
+    "manual_obstacles": [
+      {
+        "name": "A",
+        "kind": "skylight",
+        "corners": [
+          [
+            433134.89,
+            4583945.62
+          ],
+          [
+            433133.1,
+            4583947.04
+          ],
+          [
+            433130.07,
+            4583943.21
+          ],
+          [
+            433131.85,
+            4583941.79
+          ],
+          [
+            433134.89,
+            4583945.62
+          ]
+        ],
+        "area_m2": 11.1,
+        "what": "skylight: the top part of old rectangle 4 (the lower part is now in rectangle 2)",
+        "source": "Breno, visual check of the ICGC aerial photo, 30 Nov 2026"
+      },
+      {
+        "name": "B",
+        "kind": "skylight",
+        "corners": [
+          [
+            433132.06,
+            4583948.75
+          ],
+          [
+            433130.17,
+            4583950.25
+          ],
+          [
+            433127.3,
+            4583946.65
+          ],
+          [
+            433129.19,
+            4583945.14
+          ],
+          [
+            433132.06,
+            4583948.75
+          ]
+        ],
+        "area_m2": 11.1,
+        "what": "skylight: old rectangle 6",
+        "source": "Breno, visual check of the ICGC aerial photo, 30 Nov 2026"
+      },
+      {
+        "name": "C",
+        "kind": "skylight",
+        "corners": [
+          [
+            433128.62,
+            4583951.84
+          ],
+          [
+            433127.21,
+            4583952.96
+          ],
+          [
+            433124.78,
+            4583949.91
+          ],
+          [
+            433126.19,
+            4583948.78
+          ],
+          [
+            433128.62,
+            4583951.84
+          ]
+        ],
+        "area_m2": 7.0,
+        "what": "skylight: old rectangle 7",
+        "source": "Breno, visual check of the ICGC aerial photo, 30 Nov 2026"
       }
     ],
     "existing_panel_blocks": [
@@ -269,12 +395,8 @@
       }
     ],
     "roof_angle_deg": 141.5,
-    "not_panels": [
-      "not panels: checked by eye, Breno 27 Nov 2026 (Institut Quatre Cantons, step 02 rectangle 4 on data/roof/cep9_yellow_existing_numbered.png: narrow rectangle next to the middle-left panel block)",
-      "not panels: checked by eye, Breno 27 Nov 2026 (Institut Quatre Cantons, step 02 rectangle 6 on data/roof/cep9_yellow_existing_numbered.png: small square in the middle)",
-      "not panels: checked by eye, Breno 27 Nov 2026 (Institut Quatre Cantons, step 02 rectangle 7 on data/roof/cep9_yellow_existing_numbered.png: small square in the middle)"
-    ],
-    "usable_empty_roof_m2": 610.5,
+    "not_panels": [],
+    "usable_empty_roof_m2": 624.5,
     "usable_new_only_m2": 306.2,
     "roof_state": "empty"
   },

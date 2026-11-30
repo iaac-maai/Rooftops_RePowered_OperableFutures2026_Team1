@@ -35,12 +35,20 @@ Each reading reports:
 
 | Roof | Rectangles | Area | Panels estimate | Old pixel area | Real |
 |---|---|---|---|---|---|
-| Institut Quatre Cantons (yellow) | 4 (was 7) | 268.5 m² (was 310) | 91 (was 105) | 291 m² | **all 108 CEP9 panels**, 279 m² of panel [CEP9 tender; CEP9, 27 Nov 2026] |
+| Institut Quatre Cantons (yellow) | 4 (was 7) | 280.1 m² (was 310; 268.5 on 27 Nov) | 95 (was 105; 91 on 27 Nov) | 291 m² | **all 108 CEP9 panels**, 279 m² of panel [CEP9 tender; CEP9, 27 Nov 2026] |
 | Escola Pere IV (red) | 5 | 333 m² | 111 | 321 m² | **not part of CEP9** [CEP9, 27 Nov 2026]: another installation |
 
 **Existing-panel check on the Institut (Breno, by eye on the photo, 27 Nov 2026):** of the 7 rectangles on `data\roof\cep9_yellow_existing_numbered.png`, 4 are real panels: the big block in the south-east (1), the block in the middle-left (2), the long strip on the north-west side (3) and the thin strip in the upper middle (5). Rectangles 4, 6 and 7 are not panels. They are listed in `not_panels.csv` ("checked by eye, Breno 27 Nov 2026") and stay on the roof as obstacles, like the water heaters on the red roof. Now **4 rectangles, 268.5 m², about 91 panels**, against the real **108 panels and 279 m² of panel** [CEP9 tender]: 4% less area and 16% fewer panels. Our rectangles count panels on a south-row pitch; the real plant is East-West, back to back [CEP9, 27 Nov 2026], so more panels fit on the same area. **Correction from CEP9 (email from César Ochoa, 27 Nov 2026):** all 108 panels are on the Institut, and Escola Pere IV is not part of CEP9. `examples/cep9_actual.json` lists these 4 blocks (`update_roof.refresh_actual_blocks`). The panel rows on the red roof belong to another installation, kept under `red_roof_what_if`.
 
-**The rectangle check (general rule, `existing_panels.py` step 7, ASSUMPTIONS):** a rectangle is dropped when it is **rough**: LiDAR ripple above 0.10 m (`ROUGH_RIPPLE_M`, height spread after removing a tilted plane) AND more than 10% of its cells more than 0.10 m above the roof around it (`ROUGH_RAISED_SHARE`, `RAISED_M`). The size minimum is only the detector's own (2 panels). LiDAR measures of the 7 rectangles:
+**Second check on the Institut (Breno, visual check of the ICGC aerial photo, 30 Nov 2026):**
+- **Rectangle 2 is longer.** It now runs south-east over the lower part of old rectangle 4: 5 panels per row instead of 4, the same 4 rows and the same 5.01 m width. The length is snapped to whole 540 W panels along the row (5 × 2.329 m − 0.05 m = 11.59 m; the 0.40 m East-West gap is across the rows, so it does not apply here). It grows from 46.4 m² and 16 panels to **58.0 m² and 20 panels**. The LiDAR ridge heights end 1.5-2.3 m past the old edge, and the photo shows panels up to old rectangle 4's outer edge, so the fifth panel slightly overshoots the real end (about 4% of the area; the detector's own rule snaps anything within 15%).
+- **Rectangle 4 is gone as a panel rectangle.** Its lower part is now in rectangle 2. Its top part is a **skylight (A, 11.1 m²)**.
+- **Rectangles 6 and 7 are skylights (B, 11.1 m², and C, 7.0 m²).**
+- **Rectangles 1, 3 and 5 are unchanged.**
+
+The corrections live in `manual_rectangles.geojson` (`existing_panels.py` step 8). A `panels` feature replaces any detected rectangle more than half inside it. A `skylight` feature is an obstacle: no panels in any layout, and photo blobs mostly inside it are not read as panels. The three Institut rows in `not_panels.csv` were removed because this file now covers them. Step 02 writes the skylights to `<out>_obstacles.geojson`. **Result: 4 rectangles, 280.1 m², 95 panels** (60 + 20 + 10 + 5), against the real **108 panels and 279 m² of panel** [CEP9 tender]: the area now matches within 0.4%, and the count is 12% short. Our count uses a south-row pitch; East-West pairs pack more panels on the same area. The picture `data\roof\cep9_yellow_existing_numbered.png` shows the rectangles with their 27 Nov numbers and the skylights as A, B and C.
+
+**The rectangle check (general rule, `existing_panels.py` step 7, ASSUMPTIONS):** a rectangle is dropped when it is **rough**: LiDAR ripple above 0.10 m (`ROUGH_RIPPLE_M`, height spread after removing a tilted plane) AND more than 10% of its cells more than 0.10 m above the roof around it (`ROUGH_RAISED_SHARE`, `RAISED_M`). The size minimum is only the detector's own (2 panels). LiDAR measures of the 7 rectangles (27 Nov 2026, before the 30 Nov correction):
 
 | Rectangle | Real? | Panels | Ripple | Cells raised > 0.1 m | Result |
 |---|---|---|---|---|---|
@@ -54,33 +62,35 @@ Each reading reports:
 
 The rough test alone separates them. A size minimum cannot: the real strip 5 (5 panels, one row) is smaller than the false rectangle 4 (8 panels). A ripple window alone does not carry over either: on the Escola Pere IV the real 75-panel block ripples 0.26 m (steeper rows) and an 18-panel block 0.01 m; the rough test keeps both. Not tested on A160 yet (no existing-panel reading there). The hand list (`not_panels.csv`) is kept as Breno's check.
 
-**CEP9 validation, Institut only (27 Nov 2026), 540 W, roof treated as empty, rectangles 4, 6 and 7 as obstacles (usable roof 610.5 m²).** Real: 108 panels, 58.32 kWp, 73,750 kWh a year [CEP9 presentation]; real rectangles 1, 2, 3 and 5 = 268.4 m².
+**CEP9 validation, Institut only (rerun 30 Nov 2026 after the second check), 540 W, roof treated as empty, skylights A, B and C as obstacles (usable roof 624.5 m²; 610.5 on 27 Nov).** Real: 108 panels, 58.32 kWp, 73,750 kWh a year [CEP9 presentation]; real rectangles 1, 2, 3 and 5 = 280.0 m².
 
 | Layout | Edge setback | Panels | vs 108 | kWh a year | vs 73,750 | kWh per kWp | IoU with the real rectangles | Panels inside them |
 |---|---|---|---|---|---|---|---|---|
-| South rows, fill the roof | 1 m | 90 | −17% | 64,509 | −13% | 1,327 | 0.34 | 48 |
-| South rows, neat | 1 m | 54 | −50% | 38,621 | −48% | 1,324 | 0.38 | 46 |
-| South rows, neat + one-deep rows | 1 m | 81 | −25% | 58,009 | −21% | 1,326 | 0.35 | 46 |
-| **East-West, fill the roof** | 1 m | **103** | −5% | 70,129 | −5% | **1,261** | 0.43 | 62 |
-| East-West, neat | 1 m | 62 | −43% | 41,981 | −43% | 1,254 | 0.47 | 56 |
-| East-West, best | 1 m | 62 | −43% | 41,981 | −43% | 1,254 | 0.47 | 56 |
-| **East-West, neat + one-deep rows (CEP9 default)** | 1 m | **91** | **−16%** | 62,150 | −16% | 1,265 | 0.44 | 59 |
-| East-West, best + one-deep rows | 1 m | 76 | −30% | 51,899 | −30% | 1,265 | 0.46 | 56 |
-| South rows, fill the roof | 0.5 m (test) | 101 | −6% | 72,248 | −2% | 1,325 | 0.39 | 59 |
-| East-West, fill the roof | 0.5 m (test) | 116 | +7% | 78,683 | +7% | 1,256 | 0.45 | 67 |
-| East-West, neat | 0.5 m (test) | 75 | −31% | 50,853 | −31% | 1,256 | 0.50 | 62 |
-| East-West, neat + one-deep rows | 0.5 m (test) | 104 | −4% | 70,056 | −5% | 1,247 | 0.48 | 66 |
+| South rows, fill the roof | 1 m | 93 | −14% | 66,629 | −10% | 1,327 | 0.35 | 51 |
+| South rows, neat | 1 m | 55 | −49% | 39,282 | −47% | 1,323 | 0.40 | 48 |
+| South rows, neat + one-deep rows | 1 m | 82 | −24% | 58,665 | −20% | 1,325 | 0.36 | 48 |
+| **East-West, fill the roof** | 1 m | **108** | 0% | 73,727 | 0% | **1,264** | 0.44 | 67 |
+| East-West, neat | 1 m | 67 | −38% | 45,408 | −38% | 1,255 | 0.45 | 58 |
+| East-West, best | 1 m | 52 | −52% | 35,370 | −52% | 1,260 | 0.38 | 48 |
+| **East-West, neat + one-deep rows (CEP9 default)** | 1 m | **95** | **−12%** | 64,789 | −12% | 1,263 | 0.42 | 61 |
+| East-West, best + one-deep rows | 1 m | 78 | −28% | 53,329 | −28% | 1,266 | 0.42 | 56 |
+| South rows, fill the roof | 0.5 m (test) | 105 | −3% | 75,082 | +2% | 1,324 | 0.40 | 63 |
+| East-West, fill the roof | 0.5 m (test) | 121 | +12% | 82,062 | +11% | 1,256 | 0.47 | 72 |
+| East-West, neat | 0.5 m (test) | 75 | −31% | 50,923 | −31% | 1,257 | 0.50 | 63 |
+| East-West, neat + one-deep rows | 0.5 m (test) | 108 | 0% | 72,749 | −1% | 1,247 | 0.49 | 70 |
+
+On 27 Nov (before the second check: usable roof 610.5 m², the whole of old rectangle 4 an obstacle) East-West neat + one-deep rows gave 91 panels and East-West fill the roof 103.
 
 What it shows:
-- **East-West matches the real yield per kWp:** 1,261-1,265 kWh per kWp against the real 1,265, and against 1,327 for south rows (−5%: the half facing 39° gets less sun).
-- **The East-West pattern reproduces the real blocks.** Laid inside each real rectangle (with 0.2 m tolerance for the rectangles' exact snapped sizes), it fits **60, 16 and 10** panels in blocks 1, 2 and 3, the same as the photo. Block 5 is 1.8 m deep, so only one half-row of 3 panels fits; its real panels may run the other way. South rows fit 48, 12, 8 and 3.
-- **With the default 1 m setback, East-West neat + one-deep rows gives 91 panels (−16%)**, outside the 10% goal. The rest of the gap is the setback. The real blocks 1 and 3 run to about 0.2 m from the building outline (block 2: 1.0 m, block 5: 2.4 m), and the 1 m setback leaves part of them empty. We found no rule to cite for the setback (searched the CTE fire guidance and installer guides: they mention firefighter access and safety distances, without a figure), so 1 m stays the default and 0.5 m is only shown as a test (104 panels, −4%).
+- **East-West matches the real yield per kWp:** 1,255-1,266 kWh per kWp against the real 1,265, and against 1,327 for south rows (−5%: the half facing 39° gets less sun).
+- **The East-West pattern reproduces the real blocks.** Laid inside each real rectangle (with 0.2 m tolerance for the rectangles' exact snapped sizes), it fits **60, 20 and 10** panels in blocks 1, 2 (extended) and 3, the same as the photo. Block 5 is 1.8 m deep, so only one half-row of 3 panels fits; its real panels may run the other way. South rows fit 48, 15, 8 and 3.
+- **With the default 1 m setback, East-West neat + one-deep rows gives 95 panels (−12%)**, just outside the 10% goal. The rest of the gap is the setback. The real blocks 1 and 3 run to about 0.2 m from the building outline (block 2: 1.0 m, block 5: 2.4 m), and the 1 m setback leaves part of them empty. We found no rule to cite for the setback (searched the CTE fire guidance and installer guides: they mention firefighter access and safety distances, without a figure), so 1 m stays the default and 0.5 m is only shown as a test (108 panels, 0%).
 
 ```
 python -m step03_simulate_generation.shade_yield --lat 41.404361 --lon 2.2 --laz-dir data\lidar --usable data\roof\cep9_yellow_usable.geojson --panel cep9_540 --layout neat --case cep9 --out data\pv\cep9_institut_ew
 ```
 
-The picture `data\pv\cep9_institut_layout_check.png` shows East-West neat + one-deep rows on the photo, with the two halves of each pair in two colours and the real rectangles in blue.
+The picture `data\pv\cep9_institut_layout_check.png` shows East-West neat + one-deep rows on the photo, with the two halves of each pair in two colours, the real rectangles in blue and the skylights in light blue.
 
 
 ```
@@ -119,7 +129,7 @@ Panel count and kWp come out of step 03 (`shade_yield` lays the panels and drops
 ## Open items
 
 - **East-West layout option: done (27 Nov 2026),** see `layout.lay_out_ew` and step 03 `--orient eastwest`; the CEP9 case uses it by default through its case file. Still open: whether CEP9 should use a smaller edge setback (the real blocks run to about 0.2 m from the outline), which needs a source or CEP9's plan.
-- **Existing-panel detection, done 27 Nov 2026:** rectangles 4, 6 and 7 on the Institut are listed in `not_panels.csv` and the rough test catches them too; strip 5 is real. Still to do: test the rule on A160.
+- **Existing-panel detection, done 27 Nov 2026, corrected 30 Nov 2026:** rectangle 2 extended, and the top of old 4 plus old 6 and 7 are skylights (`manual_rectangles.geojson`); strip 5 is real. Still to do: test the rule on A160.
 
 ## East-West layout (`layout.lay_out_ew`, step 03 `--orient eastwest`)
 

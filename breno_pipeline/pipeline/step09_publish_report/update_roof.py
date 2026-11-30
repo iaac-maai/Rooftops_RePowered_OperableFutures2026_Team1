@@ -36,16 +36,25 @@ def _rings(geojson_path, to_utm=False, only_role=None, tol=0.2):
 
 
 def refresh_actual_blocks(actual_json, existing_geojson, roof="yellow", roof_name="Institut Quatre Cantons",
-                          roof_json=None, checked_by=None):
+                          roof_json=None, checked_by=None, obstacles_geojson=None):
     """Rewrite the "blocks" of a real-system JSON (examples/cep9_actual.json) from a step 02 roof reading
     (<out>_existing_panels.geojson): one block per rectangle, all on this roof. Also updates "detected" from
-    the roof reading's JSON when given. -> the number of blocks written."""
+    the roof reading's JSON when given, and "obstacles" (skylights etc.) from <out>_obstacles.geojson when
+    given. -> the number of blocks written."""
     a = json.loads(Path(actual_json).read_text(encoding="utf-8"))
     fc = json.loads(Path(existing_geojson).read_text(encoding="utf-8"))
     a["blocks"] = [{"name": f"{roof_name} ({roof}) rectangle {i}", "roof": roof,
                     "corners": f["geometry"]["coordinates"][0],
                     "panels_estimate": f["properties"].get("panels_estimate"),
-                    "angle_deg": f["properties"].get("angle_deg")} for i, f in enumerate(fc["features"], 1)]
+                    "angle_deg": f["properties"].get("angle_deg"),
+                    **({"checked": f["properties"]["manual"]} if f["properties"].get("manual") else {})}
+                   for i, f in enumerate(fc["features"], 1)]
+    if obstacles_geojson:
+        ob = json.loads(Path(obstacles_geojson).read_text(encoding="utf-8"))["features"]
+        a["obstacles"] = [{"name": f"{roof_name} ({roof}) {f['properties'].get('kind', 'obstacle')} {f['properties'].get('name', '')}".strip(),
+                           "kind": f["properties"].get("kind", "obstacle"), "roof": roof,
+                           "corners": f["geometry"]["coordinates"][0], "what": f["properties"].get("what"),
+                           "source": f["properties"].get("source")} for f in ob]
     if roof_json:
         r = json.loads(Path(roof_json).read_text(encoding="utf-8"))["roof"]
         a.setdefault("detected", {})[roof] = {k: r.get(k) for k in ("existing_panels_m2", "existing_panels_estimate",
@@ -95,12 +104,14 @@ def main():
                                              "blocks from it (one per rectangle, all on --roof)")
     ap.add_argument("--roof", default="yellow", help="roof name for --refresh-blocks (default yellow)")
     ap.add_argument("--roof-json", help="step 02 <out>.json, to update the --actual file's 'detected' figures")
+    ap.add_argument("--obstacles", help="step 02 <out>_obstacles.geojson (hand-checked skylights etc.), copied into the "
+                                        "--actual file with --refresh-blocks")
     ap.add_argument("--out", default="../website/data/site_data.json")
     a = ap.parse_args()
     if a.refresh_blocks:
         if not a.actual:
             ap.error("--refresh-blocks needs --actual")
-        n = refresh_actual_blocks(a.actual, a.refresh_blocks, a.roof, roof_json=a.roof_json)
+        n = refresh_actual_blocks(a.actual, a.refresh_blocks, a.roof, roof_json=a.roof_json, obstacles_geojson=a.obstacles)
         print(f"{a.actual}: {n} blocks from {a.refresh_blocks}")
     update_roof(a.yield_json, a.actual, a.below_note, a.out, label=a.label,
                 footprints=a.footprints, usable=a.usable, reserved=a.reserved)

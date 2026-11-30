@@ -173,7 +173,8 @@ def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state=
         not_panels = existing_panels.load_not_panels(record.refcat)
         module = get_module(panel_wp)
         found = existing_panels.detect(rgb, lroof, FACTOR, not_panels,
-                                       roof_angle_deg=existing_panels.roof_edge_angle(fp), module=module)
+                                       roof_angle_deg=existing_panels.roof_edge_angle(fp), module=module,
+                                       manual=existing_panels.load_manual(record.refcat))
         panels_fine, panels, look_alikes = found["rect_fine"], found["rect_coarse"], found["look_alikes"]
         summary.update(existing_panels.summary(found, module))
         summary["roof_angle_deg"] = found["roof_angle_deg"]
@@ -222,6 +223,12 @@ def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state=
              "properties": {k: v for k, v in r.items() if k != "corners"}}
             for r in summary.get("existing_panel_rectangles_dropped", [])]}
         Path(f"{out}_existing_panels_dropped.geojson").write_text(json.dumps(dfc), encoding="utf-8")
+        # hand-checked obstacles (skylights etc., manual_rectangles.geojson): never panels, kept free in every layout
+        ofc = {"type": "FeatureCollection", "crs": crs, "features": [
+            {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [o["corners"]]},
+             "properties": {k: v for k, v in o.items() if k != "corners"}}
+            for o in summary.get("manual_obstacles", [])]}
+        Path(f"{out}_obstacles.geojson").write_text(json.dumps(ofc), encoding="utf-8")
         # the raw pixels, for debugging the detector
         ppoly = grid.finer(FACTOR).cells_to_polygon(found["pixels"])
         pfc = {"type": "FeatureCollection", "crs": crs,

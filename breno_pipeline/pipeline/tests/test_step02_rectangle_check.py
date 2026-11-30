@@ -33,6 +33,7 @@ def test_not_panels_csv_matches_one_rectangle_not_its_neighbour():
     assert ep.rectangle_rejected(neighbour, listed) is None
 
 
-def test_institut_is_listed_in_not_panels_csv():
-    rows = ep.load_not_panels("3241428DF3834A")
-    assert len(rows) == 3 and all("checked by eye, Breno 27 Nov 2026" in w for *_, w in rows)
+def test_institut_moved_from_not_panels_csv_to_manual_rectangles():
+    # 30 Nov 2026: the hand-checked shapes in manual_rectangles.geojson replace the three not_panels.csv rows
+    assert ep.load_not_panels("3241428DF3834A") == []
+    assert len(ep.load_manual("3241428DF3834A")) == 4

@@ -50,11 +50,21 @@ How (on the 0.1 m photo grid, inside the footprint):
    window alone does not carry over either: the steeper real rows on the Escola Pere IV
    ripple 0.26 m and a flat real block there only 0.01 m.
 
+8. Hand-checked corrections (30 Nov 2026, Breno's visual check of the Institut photo):
+   manual_rectangles.geojson holds shapes drawn by hand, one per feature with the plot's
+   refcat. kind "panels" is a panel rectangle (panels_per_row x rows given by hand); any
+   detected rectangle more than MANUAL_COVER inside a hand-checked shape is replaced by it.
+   Any other kind (e.g. "skylight") is an obstacle: never panels, kept free in every
+   layout, and photo blobs mostly inside it are not read as panels. On the Institut:
+   rectangle 2 is extended over the lower part of old rectangle 4 (16 -> 20 panels), and
+   the top of old rectangle 4 and old rectangles 6 and 7 are skylights.
+
 All thresholds are ASSUMPTIONS, tuned by eye on the two CEP9 roofs
 (21 Nov 2026), where the photo shows dark grey modules on the Institut Quatre
 Cantons roof and light-blue rows on the Escola Pere IV roof.
 """
 import csv
+import json
 from pathlib import Path
 
 import math
@@ -62,6 +72,7 @@ import math
 import numpy as np
 from scipy import ndimage
 from shapely.geometry import Polygon
+from shapely.ops import unary_union
 
 NEUTRAL_MAX_WARMTH = 30   # red - blue below this = not the warm roof finish
 MIN_BRIGHT, MAX_BRIGHT = 60, 235
@@ -91,6 +102,59 @@ EXISTING_ROW_GAP_M = 0.18 # gap between existing panel rows: measured on the CEP
                           # every 1.30 m across the rows, minus 1.134 m x cos 10 deg = 1.12 m of panel). The photo is
                           # about 0.25 m per pixel, so this is approximate: ASSUMPTION backed by one measurement
 NOT_PANELS_PATH = Path(__file__).resolve().parent / "not_panels.csv"
+MANUAL_PATH = Path(__file__).resolve().parent / "manual_rectangles.geojson"
+MANUAL_COVER = 0.5        # a detected rectangle (or photo blob) more than this share inside a hand-checked shape
+                          # is replaced by it (ASSUMPTION: "mostly inside")
+
+
+def load_manual(refcat, path=MANUAL_PATH):
+    """Hand-checked shapes for this plot from manual_rectangles.geojson (step 8 in the module notes):
+    [{kind, name, corners (closed ring, EPSG:25831), what, source, ...}]."""
+    if not refcat or not Path(path).exists():
+        return []
+    out = []
+    for f in json.loads(Path(path).read_text(encoding="utf-8"))["features"]:
+        p = dict(f.get("properties") or {})
+        if str(p.get("refcat", "")).strip()[:14].upper() != refcat[:14].upper():
+            continue
+        p["corners"] = [[float(x), float(y)] for x, y in f["geometry"]["coordinates"][0]]
+        out.append(p)
+    return out
+
+
+def manual_panel_rect(m):
+    """A hand-checked panel rectangle in the same form as fit_rectangles' rectangles."""
+    ring = np.asarray(m["corners"][:4])
+    sides = np.diff(np.vstack([ring, ring[:1]]), axis=0)[:2]
+    a = math.radians(float(m.get("angle_deg", 0.0)))
+    along = np.abs(sides @ np.array([math.cos(a), math.sin(a)])) / np.hypot(*sides.T)
+    lengths = np.hypot(*sides.T)
+    n, rows = int(m["panels_per_row"]), int(m["rows"])
+    return {"corners": m["corners"], "angle_deg": float(m.get("angle_deg", 0.0)),
+            "length_m": round(float(lengths[np.argmax(along)]), 2), "width_m": round(float(lengths[np.argmin(along)]), 2),
+            "area_m2": round(Polygon(m["corners"]).area, 1), "panels_per_row": n, "rows": rows,
+            "panels_estimate": n * rows, "fill_share": None, "snapped": True,
+            "manual": f"{m.get('what', '')} [{m.get('source', '')}]"}
+
+
+def apply_manual(rectangles, dropped, manual):
+    """Detected rectangles corrected with the hand-checked shapes (step 8 in the module notes).
+    -> (rectangles, dropped, superseded, obstacles): superseded = detected rectangles (kept or dropped)
+    more than MANUAL_COVER inside a hand-checked shape; obstacles = the non-panel shapes."""
+    if not manual:
+        return rectangles, dropped, [], []
+    shapes = unary_union([Polygon(m["corners"]) for m in manual])
+
+    def covered(r):
+        p = Polygon(r["corners"])
+        return p.area > 0 and p.intersection(shapes).area > MANUAL_COVER * p.area
+
+    superseded = [r for r in rectangles + dropped if covered(r)]
+    kept = [r for r in rectangles if not covered(r)] + [manual_panel_rect(m) for m in manual if m.get("kind") == "panels"]
+    obstacles = [{"name": m.get("name"), "kind": m.get("kind"), "corners": m["corners"],
+                  "area_m2": round(Polygon(m["corners"]).area, 1), "what": m.get("what"), "source": m.get("source")}
+                 for m in manual if m.get("kind") != "panels"]
+    return (sorted(kept, key=lambda r: -r["area_m2"]), [r for r in dropped if not covered(r)], superseded, obstacles)
 
 
 def load_not_panels(refcat, path=NOT_PANELS_PATH):
@@ -119,16 +183,18 @@ def photo_candidates(rgb, roof):
     return ndimage.binary_closing(m, np.ones((CLOSE_PX, CLOSE_PX))) & roof
 
 
-def detect(rgb, lroof, factor, not_panels=(), roof_angle_deg=None, module=None):
+def detect(rgb, lroof, factor, not_panels=(), roof_angle_deg=None, module=None, manual=()):
     """Existing panels on one roof.
 
     rgb: photo on lroof.grid.finer(factor); lroof: step 02 LiDAR reading;
     not_panels: [(x, y, radius_m, what)] of look-alikes to leave out (load_not_panels);
     roof_angle_deg: roof edge direction (roof_edge_angle(footprint)); default: the roof cells' own;
-    module: panel model for the rectangles' panel count (default: the catalogue default).
+    module: panel model for the rectangles' panel count (default: the catalogue default);
+    manual: hand-checked shapes for this plot (load_manual), step 8 in the module notes.
     Returns a dict: pixels (panel pixels on the photo grid), blobs, rectangles,
     rect_fine / rect_coarse (rectangles on the photo / LiDAR grid; these are what step 03
-    and the usable area use), look_alikes (LiDAR grid; they stay obstacles).
+    and the usable area use), look_alikes (LiDAR grid; they stay obstacles, hand-checked
+    skylights included), superseded and obstacles (from manual).
     """
     from .layout import DEFAULT_MODULE
     module = module or DEFAULT_MODULE
@@ -146,6 +212,7 @@ def detect(rgb, lroof, factor, not_panels=(), roof_angle_deg=None, module=None):
     ok_fine = upsample(surface | raised, factor)
 
     px_m2 = (lroof.grid.res / factor) ** 2
+    blocked = rectangles_mask([m for m in manual if m.get("kind") != "panels"], fine_grid)   # hand-checked obstacles
     lab, n = ndimage.label(cand)
     keep = np.zeros_like(cand)
     other = np.zeros_like(cand)
@@ -158,7 +225,7 @@ def detect(rgb, lroof, factor, not_panels=(), roof_angle_deg=None, module=None):
         rows, cols = np.nonzero(cells)
         cx = lroof.grid.x0 + (cols.mean() + 0.5) * lroof.grid.res / factor
         cy = lroof.grid.y1 - (rows.mean() + 0.5) * lroof.grid.res / factor
-        if any(np.hypot(cx - x, cy - y) <= r for x, y, r, _ in not_panels):
+        if any(np.hypot(cx - x, cy - y) <= r for x, y, r, _ in not_panels) or blocked[cells].mean() > MANUAL_COVER:
             other |= cells
             continue
         keep |= cells
@@ -183,8 +250,14 @@ def detect(rgb, lroof, factor, not_panels=(), roof_angle_deg=None, module=None):
             "rectangles": len(rects),
         })
     shape = (lroof.roof.shape[0], factor, lroof.roof.shape[1], factor)
+    rectangles, dropped, superseded, obstacles = apply_manual(rectangles, dropped, list(manual))
+    for r in rectangles:
+        if r.get("manual"):
+            r.update(rectangle_lidar(r, lroof, base))
+    listed_rects = [r for r in listed_rects if not any(r is s for s in superseded)]
     if listed_rects:                     # rectangles listed in not_panels.csv stay on the roof as obstacles
         other |= rectangles_mask(listed_rects, fine_grid) & roof_fine
+    other |= blocked & roof_fine         # hand-checked skylights etc. too
     coarse_other = other.reshape(shape).mean(axis=(1, 3)) > 0
     rect_fine = rectangles_mask(rectangles, fine_grid) & roof_fine
     rect_coarse = rect_fine.reshape(shape).mean(axis=(1, 3)) >= 0.5
@@ -192,7 +265,8 @@ def detect(rgb, lroof, factor, not_panels=(), roof_angle_deg=None, module=None):
             "rectangles": sorted(rectangles, key=lambda r: -r["area_m2"]),
             "dropped_rectangles": sorted(dropped, key=lambda r: -r["area_m2"]),
             "rect_fine": rect_fine, "rect_coarse": rect_coarse & lroof.roof,
-            "look_alikes": coarse_other & lroof.roof, "roof_angle_deg": round(roof_angle_deg, 1)}
+            "look_alikes": coarse_other & lroof.roof, "roof_angle_deg": round(roof_angle_deg, 1),
+            "superseded": superseded, "obstacles": obstacles}
 
 
 def rectangle_lidar(rect, lroof, base):
@@ -256,6 +330,8 @@ def summary(found, module):
             "existing_panels_pixels_m2": round(sum(b["area_m2"] for b in found["blobs"]), 1),
             "existing_panel_rectangles": rects,
             "existing_panel_rectangles_dropped": found.get("dropped_rectangles", []),
+            "existing_panel_rectangles_superseded": found.get("superseded", []),
+            "manual_obstacles": found.get("obstacles", []),
             "existing_panel_blocks": found["blobs"]}
 
 

@@ -220,7 +220,7 @@
     },
     {
       "item": "Where the real panel blocks are",
-      "why": "All 108 panels are on the Institut [CEP9, email from César Ochoa, 27 Nov 2026]. Step 02 now finds 4 rectangles there (1, 2, 3 and the thin strip 5: 268.5 m², about 91 panels); rectangles 4, 6 and 7 are not panels (checked by eye, Breno 27 Nov 2026, step02_pv_capacity/not_panels.csv). Our East-West neat layout (the case's default) fits 91 panels with a 1 m edge setback; the real blocks run to about 0.2 m from the outline.",
+      "why": "All 108 panels are on the Institut [CEP9, email from César Ochoa, 27 Nov 2026]. Step 02 now finds 4 rectangles there (1, 2 extended over the lower part of old 4, 3 and the thin strip 5: 280.1 m², 95 panels); the top of old 4 and old 6 and 7 are skylights (Breno, visual check of the aerial photo, 27 and 30 Nov 2026, step02_pv_capacity/manual_rectangles.geojson). Our East-West neat layout (the case's default) fits 95 panels with a 1 m edge setback; the real blocks run to about 0.2 m from the outline.",
       "next": "Ask CEP9 or the installer for the panel plan and row spacing, to explain the 11 missing panels."
     },
     {

@@ -102,6 +102,8 @@ def actual_variant(a, variants):
             "model_yearly_kwh": round(model_per_kwp * a["kwp"]) if model_per_kwp else None,
             "photo": a.get("photo"), "by_roof": a.get("by_roof"), "by_roof_source": a.get("by_roof_source"),
             "detected": a.get("detected"),
+            "obstacles": [{"name": o["name"], "c": o["corners"], "what": o.get("what"),
+                           "area_m2": round(Polygon(o["corners"]).area, 1)} for o in a.get("obstacles", [])],
             "check_notes": [x for x in (a.get("not_panels"), a.get("reserved")) if x]}
 
 

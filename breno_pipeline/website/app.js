@@ -446,7 +446,8 @@
         r.addEventListener("pointermove", show); r.addEventListener("focus", (e) => show({ clientX: e.target.getBoundingClientRect().x, clientY: e.target.getBoundingClientRect().y }));
         r.addEventListener("pointerleave", hideTip); r.addEventListener("blur", hideTip);
       });
-      $("panels-key").textContent = v.actual ? "outlined = real panel blocks" : (actualV && actualV.traced ? "pink rectangles = real panels (step 02); " : "") + "darker = produces more; grey = left out; cream = usable roof";
+      $("panels-key").textContent = v.actual ? "outlined = real panel blocks" : (actualV && actualV.traced ? "pink rectangles = real panels (step 02); " : "") +
+        (actualV && actualV.obstacles && actualV.obstacles.length ? "blue dashed = skylights; " : "") + "darker = produces more; grey = left out; cream = usable roof";
       $("how-card").hidden = !!v.actual;
       if (v.actual) { drawActual(v); return; }
       // panel drawing: same frame for every layout, same colours for every layout of one panel model
@@ -497,6 +498,7 @@
         el("path", { d: ring(t.c), fill: "none", stroke: css("--panel"), "stroke-width": 3, "stroke-linejoin": "round", "pointer-events": "none" }, g.svg);
         el("path", { d: ring(t.c), fill: "none", stroke: css("--actual"), "stroke-width": 1.4, "stroke-linejoin": "round", "pointer-events": "none" }, g.svg);
       }
+      drawObstacles(actualV && actualV.obstacles, g.svg, X, Y, null);
       drawFunnel(v);
       const vk = v.panel_list.map((p) => p.k);
       $("panel-note").textContent = v.panels ? `${fmt(Math.min(...vk))} to ${fmt(Math.max(...vk))} kWh a year per panel. Tilt ${fmt(D.roof.tilt_deg)}°, mean shade loss ${pct(v.mean_shade_loss)}.` : "No block on this roof is big enough for this layout. Next: try the other panel size, or check whether the block rules in options.py are too strict for this roof.";
@@ -571,6 +573,17 @@
       }
     }
 
+    // hand-checked skylights (step 02 manual_rectangles.geojson): dashed blue, never panels
+    function drawObstacles(list, svg, X, Y, halo) {
+      for (const o of list || []) {
+        const d = "M" + o.c.map((q) => X(q[0]).toFixed(1) + "," + Y(q[1]).toFixed(1)).join("L") + "Z";
+        if (halo) el("path", { d, fill: "none", stroke: halo, "stroke-width": 3.5, "stroke-linejoin": "round", "pointer-events": "none" }, svg);
+        const r = el("path", { d, fill: "rgb(30 143 204 / 0.15)", stroke: css("--skylight"), "stroke-width": 1.6, "stroke-dasharray": "4 2.5", "stroke-linejoin": "round", tabindex: 0 }, svg);
+        r.addEventListener("pointermove", (evt) => showTip(evt, "Skylight · no panels", [{ value: fmt(o.area_m2) + " m²", label: o.what || o.name }]));
+        r.addEventListener("pointerleave", hideTip);
+      }
+    }
+
     function drawActual(v) {
       const host = $("panels");
       const ph = v.photo, b = ph ? ph.bounds_25831 : null;
@@ -589,9 +602,13 @@
         r.addEventListener("pointermove", (evt) => showTip(evt, "Real panel block", [{ value: fmt(t.area_m2) + " m²", label: t.name }]));
         r.addEventListener("pointerleave", hideTip);
       }
+      drawObstacles(v.obstacles, g.svg, X, Y, "#fff");
       const area = v.traced.reduce((a, t) => a + t.area_m2, 0);
       const diff = v.model_kwh_per_kwp ? (v.model_kwh_per_kwp / v.kwh_per_kwp - 1) : null;
+      const ob = v.obstacles || [];
+      $("panels-key").textContent = "pink = real panel blocks" + (ob.length ? "; blue dashed = skylights (no panels)" : "");
       $("panel-note").textContent = `Outlined: ${v.traced.length} panel rectangles (${fmt(area)} m²) found by ${v.traced_by}. Not yet checked against an installer plan. ` +
+        (ob.length ? `Blue dashed: ${ob.length} skylights (${fmt(ob.reduce((a, o) => a + o.area_m2, 0))} m²), checked by eye on the photo; no panels go there in any layout. ` : "") +
         (v.model_kwh_per_kwp ? `On these spots our model gives ${fmt(v.model_kwh_per_kwp)} kWh per kWp, against ${fmt(v.kwh_per_kwp)} reported (${diff >= 0 ? "+" : ""}${pct(diff)}), from the ${v.model_panels_on_blocks} model panels inside the blocks.` : "") +
         (ph ? ` Photo: ${ph.source}.` : "");
     }
