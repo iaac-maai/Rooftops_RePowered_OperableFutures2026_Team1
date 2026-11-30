@@ -17,8 +17,10 @@ raster form:
    extensions in the inner block that belong to the same plot. They are not
    counted as usable by default (shaded, hard to reach, and the city may want
    them back as courtyards), but their area is reported so that is a choice.
-5. Usable area = main-level surfaces, minus a strip along the roof edge and a
-   clearance around each obstacle.
+5. Usable area = main-level surfaces (the LiDAR "good zone"). Since 30 Nov 2026 no extra strip
+   along the roof edge and no extra clearance around obstacles is taken off by default: panels may
+   go anywhere in the good zone. Both stay as parameters (edge_setback, clearance) for places with
+   a fire-access or maintenance rule (CTE DB-SI, local rules).
 
 LiDAR misses objects under about 0.5 m2 and things that barely stick out
 (skylights, existing panels). That gap is what the photo model fills.
@@ -44,8 +46,9 @@ FLAT_SLOPE_DEG = 10.0     # surfaces steeper than this overall are ramps or pitc
 HEIGHT_TOL = 0.15         # max height step between neighbours in one surface
 MIN_SURFACE_M2 = 20.0     # smaller raised flat areas (stair housing tops) count as obstacles
 MIN_OBSTACLE_M2 = 0.5     # smaller blobs are listed as noise, but still not usable
-EDGE_SETBACK_M = 1.0      # keep panels this far from the roof edge
-OBSTACLE_CLEARANCE_M = 0.5
+EDGE_SETBACK_M = 0.0      # extra distance from the roof edge (was 1.0 until 30 Nov 2026; no source for 1 m was found).
+                          # A real project may need one (fire access, CTE DB-SI / local rules): --edge-setback.
+OBSTACLE_CLEARANCE_M = 0.0  # extra clearance around LiDAR obstacles (was 0.5 until 30 Nov 2026): --obstacle-clearance
 PANEL_WIDTH_M = 1.0       # usable strips narrower than a panel are dropped
 MIN_PATCH_M2 = 2.0        # usable pieces smaller than one panel are dropped
 LOWER_ROOF_DROP_M = 7.0   # surfaces this far (about 2 floors) below the main roof are "lower roofs"
@@ -122,7 +125,8 @@ def lower_surfaces(surfaces, drop_m=LOWER_ROOF_DROP_M):
     return [i for i, x in enumerate(surfaces) if x["height_m"] < main - drop_m]
 
 
-def read_roof_lidar(footprint, points, res=GRID_RES, include_lower=None):
+def read_roof_lidar(footprint, points, res=GRID_RES, include_lower=None,
+                    edge_setback=None, clearance=None):
     """footprint: shapely polygon (EPSG:25831); points: N x 3 building points."""
     grid = Grid.around(footprint, res)
     roof = grid.mask(footprint)
@@ -165,7 +169,9 @@ def read_roof_lidar(footprint, points, res=GRID_RES, include_lower=None):
                           "x": round(float(x), 2), "y": round(float(y), 2)})
 
     include_lower = INCLUDE_LOWER_ROOFS if include_lower is None else include_lower
-    usable = usable_mask(roof, on_surface if include_lower else on_surface & ~lower, obstacle, res)
+    usable = usable_mask(roof, on_surface if include_lower else on_surface & ~lower, obstacle, res,
+                         EDGE_SETBACK_M if edge_setback is None else edge_setback,
+                         OBSTACLE_CLEARANCE_M if clearance is None else clearance)
     roof_cells = int(roof.sum())
     summary = {
         "roof_area_m2": round(roof_cells * grid.cell_area, 1),
@@ -183,10 +189,13 @@ def read_roof_lidar(footprint, points, res=GRID_RES, include_lower=None):
 
 
 def usable_mask(roof, free, obstacle, res,
-                edge_setback=EDGE_SETBACK_M, clearance=OBSTACLE_CLEARANCE_M):
+                edge_setback=None, clearance=None):
     """Free cells at least edge_setback from the roof edge and clearance from obstacles,
     keeping only pieces where a panel actually fits (at least PANEL_WIDTH_M wide
-    and MIN_PATCH_M2 in area)."""
+    and MIN_PATCH_M2 in area). None = the module defaults EDGE_SETBACK_M / OBSTACLE_CLEARANCE_M (0 since 30 Nov 2026).
+    With 0 and 0 every free cell is usable, so a panel can touch the edge of the good zone."""
+    edge_setback = EDGE_SETBACK_M if edge_setback is None else edge_setback
+    clearance = OBSTACLE_CLEARANCE_M if clearance is None else clearance
     # distance from a cell centre to the nearest outside / obstacle cell, minus half a cell
     to_edge = (ndimage.distance_transform_edt(roof) - 0.5) * res
     to_obstacle = (ndimage.distance_transform_edt(~obstacle) - 0.5) * res if obstacle.any() \
@@ -237,9 +246,10 @@ def apply_exclusion(lroof, refcat, exclusions):
     return lroof
 
 
-def read_roof_from_tiles(footprint, laz_dir, refcat=None, exclusions_path=EXCLUSIONS_PATH):
+def read_roof_from_tiles(footprint, laz_dir, refcat=None, exclusions_path=EXCLUSIONS_PATH,
+                         edge_setback=None, clearance=None):
     tiles = step1_lidar.find_tiles(footprint, laz_dir)
     if not tiles:
         return None
-    lroof = read_roof_lidar(footprint, roof_points(footprint, tiles))
+    lroof = read_roof_lidar(footprint, roof_points(footprint, tiles), edge_setback=edge_setback, clearance=clearance)
     return apply_exclusion(lroof, refcat, load_exclusions(exclusions_path))

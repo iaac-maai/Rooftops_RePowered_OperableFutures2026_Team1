@@ -35,6 +35,12 @@ EW_VALLEY_GAP_M = 0.40     # gap after every pair: measured on ICGC orthophoto /
                            # Real block 1 repeats every 2.63 m on the photo and 2.66 m in the LiDAR (27 Nov 2026);
                            # minus the pair's depth 2 x 1.134 m x cos 10 deg = 2.234 m -> 0.40 m (LiDAR 0.43 m).
                            # Check: 5 pairs in block 1's 12.79 m = 5 x 2.234 + 4 x 0.40 = 12.77 m.
+                           # ASSUMPTION as a general default (30 Nov 2026): typical EW walkway; the racking manuals
+                           # give less (0.15-0.20 m), so 0.40 m is on the safe side. Change with --ew-pair-gap.
+EW_SIDE_GAP_M = 0.02       # between panels side by side in an EW row: the clamp gap. EcoFasten ClickFit guide adds 3/4 in
+                           # (19 mm) per gap between modules; Unirac RM5 allows 1/4-1 in (6-25 mm). Change with --ew-side-gap.
+EW_SHIFT_STEP_M = 0.05     # EW grid offsets tried every 5 cm along and across the rows (was 0.25 m, 30 Nov 2026)
+EW_TRY_CROSS_AXIS = True   # EW: also try rows along the other building axis; keep the one with the most whole pairs
 PANELS_CSV = Path(__file__).resolve().parent / "panels.csv"   # the panel catalogue: the only place panel sizes live
 DEFAULT_KEY = "residential_420"
 
@@ -187,45 +193,78 @@ def ew_row_offsets(depth, length, ridge_gap=EW_RIDGE_GAP_M, valley_gap=EW_VALLEY
     return out
 
 
+def whole_pairs(cells):
+    """Number of complete back-to-back pairs in an East-West layout: half-row j even and j + 1 in the same column."""
+    have = set(map(tuple, cells))
+    return sum(1 for j, i in have if j % 2 == 0 and (j + 1, i) in have)
+
+
+def _fit_ew(local, depth, long_m, side_gap, ridge_gap, valley_gap, shift_step):
+    """Best grid of East-West half-rows inside `local` (a polygon in the frame where the first half faces -v).
+    Tries every offset along (du) and across (dv) the rows in steps of shift_step and keeps the one with the
+    most whole pairs (then the most panels). Returns (boxes, cells)."""
+    minx, miny, maxx, maxy = local.bounds
+    pitch_u = long_m + side_gap
+    period_v = 2 * depth + ridge_gap + valley_gap    # one pair and its gaps
+    offsets = np.asarray(ew_row_offsets(depth, maxy - miny + period_v, ridge_gap, valley_gap))
+    shapely.prepare(local)
+    best, best_cells, best_score = [], [], (-1, -1)
+    for du in np.arange(0, pitch_u, shift_step):
+        us = np.arange(minx + du, maxx - long_m + 1e-6, pitch_u)
+        for dv in np.arange(0, period_v, shift_step):
+            vs = miny - period_v + dv + offsets
+            vs = vs[vs + depth <= maxy + 1e-6]
+            if not len(us) or not len(vs):
+                continue
+            V, U = np.meshgrid(vs, us, indexing="ij")
+            rects = shapely.box(U.ravel(), V.ravel(), U.ravel() + long_m, V.ravel() + depth)
+            ok = shapely.contains(local, rects)
+            if not ok.any():
+                continue
+            J, I = np.meshgrid(np.arange(len(vs)), np.arange(len(us)), indexing="ij")
+            cells = np.column_stack([J.ravel(), I.ravel()])[ok]
+            score = (whole_pairs(cells.tolist()), int(ok.sum()))
+            if score > best_score:
+                best_score, best, best_cells = score, list(rects[ok]), [tuple(int(x) for x in c) for c in cells]
+    return best, best_cells
+
+
 def lay_out_ew(usable, footprint, tilt_deg=EW_TILT_DEG, azimuth_deg=None, module=DEFAULT_MODULE,
-               ridge_gap=EW_RIDGE_GAP_M, valley_gap=EW_VALLEY_GAP_M):
+               ridge_gap=EW_RIDGE_GAP_M, valley_gap=EW_VALLEY_GAP_M, side_gap=EW_SIDE_GAP_M,
+               shift_step=EW_SHIFT_STEP_M, cross_axis=EW_TRY_CROSS_AXIS):
     """East-West layout: rows along the building, in back-to-back pairs (pair, gap, pair, gap ...). In each
     pair the first half faces azimuth_deg (default: the building's south-side direction, facing_azimuth) and
     the second half the opposite way (azimuth + 180), so the high edges meet at the ridge. No gap is left for
-    shade (at 10 deg the halves lean against each other); a maintenance gap follows every pair.
+    shade (at 10 deg the halves lean against each other); a maintenance gap (valley_gap) follows every pair,
+    side_gap separates panels side by side in a row.
+    The grid is fitted to the usable area: every offset along and across the rows (steps of shift_step) and,
+    with cross_axis and no azimuth_deg given, both building axes (rows along the long edge or the short edge;
+    an East-West plant faces both ways, so either axis is a normal choice). The fit with the most whole pairs
+    wins (then the most panels; a tie keeps the building's own axis). General packing rule, no per-site setting.
     Returns a Layout with kind 'ew' and per-panel azimuths."""
     az = facing_azimuth(footprint) if azimuth_deg is None else azimuth_deg
     if usable is None or usable.is_empty:
         return Layout([], az, tilt_deg, module, [], azimuths=[], kind="ew")
     centre = footprint.centroid
-    rot = az - 180.0
-    local = affinity.rotate(usable, rot, origin=centre)
-    minx, miny, maxx, maxy = local.bounds
-    long_m = module.long_m
     depth = module.short_m * math.cos(math.radians(tilt_deg))
-    pitch_u = long_m + GAP_M
-    period_v = 2 * depth + ridge_gap + valley_gap    # one pair and its gaps
-    offsets = ew_row_offsets(depth, maxy - miny + period_v, ridge_gap, valley_gap)
-    shapely.prepare(local)
-    best, best_cells = [], []
-    for du in np.arange(0, pitch_u, SHIFT_STEP_M):
-        for dv in np.arange(0, period_v, SHIFT_STEP_M):
-            us = np.arange(minx + du, maxx - long_m + 1e-6, pitch_u)
-            vs = [miny - period_v + dv + o for o in offsets]
-            vs = [v for v in vs if v + depth <= maxy + 1e-6]
-            rects = [box(u, v, u + long_m, v + depth) for v in vs for u in us]
-            cells = [(j, i) for j in range(len(vs)) for i in range(len(us))]
-            if not rects:
-                continue
-            ok = shapely.contains(local, rects)
-            if ok.sum() > len(best):
-                best = [r for r, k in zip(rects, ok) if k]
-                best_cells = [c for c, k in zip(cells, ok) if k]
+    candidates = [az]
+    if cross_axis and azimuth_deg is None:
+        # the other building axis: of az + 90 and az - 90, the one closer to south faces "first"
+        candidates.append(min(((az + 90) % 360, (az - 90) % 360), key=lambda a: abs(((a - 180) + 180) % 360 - 180)))
+    best = None
+    for a in candidates:
+        rot = a - 180.0
+        local = affinity.rotate(usable, rot, origin=centre)
+        rects, cells = _fit_ew(local, depth, module.long_m, side_gap, ridge_gap, valley_gap, shift_step)
+        score = (whole_pairs(cells), len(cells))
+        if best is None or score > best[0]:
+            best = (score, a, rot, rects, cells)
+    _, az, rot, rects, cells = best
     # half-rows alternate: even rows face az (towards -v in the local frame), odd rows face az + 180;
     # the row index counts from the first possible row, so the pairs stay pairs whatever is cut out
-    panels = [affinity.rotate(p, -rot, origin=centre) for p in best]
-    azimuths = [az if j % 2 == 0 else (az + 180.0) % 360 for j, _ in best_cells]
-    return Layout(panels, az, tilt_deg, module, best_cells, azimuths=azimuths, kind="ew")
+    panels = [affinity.rotate(p, -rot, origin=centre) for p in rects]
+    azimuths = [az if j % 2 == 0 else (az + 180.0) % 360 for j, _ in cells]
+    return Layout(panels, az, tilt_deg, module, cells, azimuths=azimuths, kind="ew")
 
 
 ORIENT_SPAN_DEG = 45       # --orient search tries the building's axis +/- this much, in steps of ORIENT_STEP_DEG
@@ -259,12 +298,13 @@ def orientation_table(usable, footprint, tilt_deg=TILT_DEG, module=DEFAULT_MODUL
     return sorted(rows, key=lambda r: -r["score"])
 
 
-def lay_out_oriented(usable, footprint, mode="building", tilt_deg=TILT_DEG, module=DEFAULT_MODULE):
+def lay_out_oriented(usable, footprint, mode="building", tilt_deg=TILT_DEG, module=DEFAULT_MODULE, ew=None):
     """mode: 'building' = rows along the building edge nearest south (the default since V1),
     'south' = rows facing due south, 'search' = the best of orientation_table(),
-    'eastwest' = East-West back-to-back pairs along the building (lay_out_ew, at EW_TILT_DEG)."""
+    'eastwest' = East-West back-to-back pairs along the building (lay_out_ew, at EW_TILT_DEG).
+    ew: keyword arguments for lay_out_ew (valley_gap, side_gap, shift_step, cross_axis)."""
     if mode == "eastwest":
-        return lay_out_ew(usable, footprint, EW_TILT_DEG, None, module)
+        return lay_out_ew(usable, footprint, EW_TILT_DEG, None, module, **(ew or {}))
     if mode == "building":
         return lay_out(usable, footprint, tilt_deg, None, module)
     if mode == "south":

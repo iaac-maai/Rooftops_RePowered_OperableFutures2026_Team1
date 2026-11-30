@@ -66,17 +66,36 @@ Real installers build neat blocks on the best part of a roof and leave out singl
 | Option | What it keeps |
 |---|---|
 | `max` Fill the roof | every panel that fits and loses at most 40% of its sun (default) |
-| `neat` Neat blocks | rectangles of at least 12 m² of panels, at least 2 panels wide both ways, each panel at least 85% of the roof's best |
-| `best` Best blocks | rectangles of at least 16 m² of panels, at least 2 panels wide both ways, each panel at least 93% of the roof's best |
+| `neat` Neat blocks | rectangles of at least 6 m² of panels (in practice 4 panels: 2 x 2), at least 2 panels wide both ways (an East-West pair counts as 2), each panel at least 75% of the roof's best (until 30 Nov 2026: 12 m² and 85%) |
+| `best` Best blocks | rectangles of at least 16 m² of panels, at least 2 panels wide both ways (an East-West pair counts as 2), each panel at least 93% of the roof's best |
 
 How a layout is made, step by step (the website shows these steps and the panels dropped at each one, with the reason):
 
 1. **Fit:** lay panel rows on the usable roof, as many as fit.
 2. **Shade:** drop panels that lose more than 40% of their sun.
-3. **Cut-off:** for neat and best, drop panels below 85% / 93% of "the roof's best" (the 90th-percentile panel). Reason shown: *weak*.
+3. **Cut-off:** for neat and best, drop panels below 75% / 93% of "the roof's best" (the 90th-percentile panel). Reason shown: *weak*.
 4. **Blocks:** from the panels left, repeatedly take the biggest rectangle that is big enough and keep it as a block. Panels that are good but are in no big enough rectangle are dropped. Reason shown: *loose*.
 
 Changes made 15 Nov 2026 after review: a block is judged the same whichever way it runs (2 × 3 and 3 × 2 panels are the same block; a single row never counts), and its size is an area, so the bigger 540 W panel needs fewer panels (5 instead of 6 for a neat block). The areas (12 and 16 m²), the "2 wide" rule and the 85% / 93% cut-offs are ASSUMPTIONS (see `options.py` and docs/SOURCES.md): they are meant to be adjusted once we see more real systems.
+
+**Changed 30 Nov 2026 (general rules, the same on every roof; see the step 02 README, "General packing rules", for the full list, the panel loss table and the blind check):**
+- Neat yield cut-off **75%** (was 85%), `--neat-min-share`; smallest neat block **6 m²** (was 12), `--neat-min-area`.
+- In East-West layouts a back-to-back pair counts as 2 panels across, so **a single column of whole pairs is a block** (a narrow strip beside a courtyard or parapet is kept). A lone half or a single panel is never a block.
+- East-West flags: `--ew-pair-gap` (default 0.40 m), `--ew-side-gap` (0.02 m), `--ew-building-axis-only`. Without `--usable`: `--edge-setback`, `--obstacle-clearance` (default 0).
+- `<out>_yield.json` now records the neat rule used (`rules`) and the East-West settings (`orientation.ew`).
+
+Tests behind the new defaults (East-West, 540 W, the new good zone and packing; neat panels, then kWh a year):
+
+| Neat cut-off / smallest block | Institut 6 m² | Institut 12 m² | A160 6 m² | A160 12 m² |
+|---|---|---|---|---|
+| 70% | 138 (93,409) | 134 (90,837) | 280 (189,777) | 264 (179,264) |
+| **75% (new default)** | **136 (92,215)** | 132 (89,643) | **276 (187,597)** | 256 (174,723) |
+| 80% | 136 (92,215) | 132 (89,643) | 264 (182,069) | 248 (171,059) |
+| 85% (old) | 136 (92,215) | 132 (89,643) | 232 (162,483) | 220 (153,885) |
+
+The cut-off matters on A160, which has more shade, and hardly at all on the Institut. 75% is a middle step. 70% adds only 4 panels on A160 and lets in panels making less than three-quarters of the roof's best. 6 m² keeps 4 more panels on the Institut and 20 more on A160 than 12 m². All of this is an ASSUMPTION, with no source.
+
+Shade limit (`--max-shade`), same runs: 0.4 → 0.5 → 0.6 lets more panels through the shade step (Institut 170 → 172 → 172; A160 357 → 368 → 374), but **not one of them joins a neat block**: they are all below the 75% cut-off. The neat counts above are the same for 0.4, 0.5 and 0.6, so the default stays **0.4** (it still decides what "fill the roof" keeps).
 
 The run prints a table of all six layouts and draws them in `<out>_options.png`. All layouts are listed under `variants` in `<out>_yield.json`, each with its `funnel` (how many panels at each step) and `left_out` (which panels and why). `--layout neat --panel-wp 540` makes that layout the main output (`<out>_hourly.csv`), which steps 04-09 use.
 

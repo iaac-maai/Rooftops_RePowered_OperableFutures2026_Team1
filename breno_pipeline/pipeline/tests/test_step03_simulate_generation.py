@@ -167,10 +167,14 @@ def test_a_block_counts_the_same_whichever_way_it_runs():
 
 def test_block_size_is_an_area_so_big_panels_need_fewer():
     from step02_pv_capacity.layout import MODULES
-    neat = layout_options.OPTIONS[1]
-    small = layout_options.min_cells(neat, MODULES[420].area_m2)   # 420 W residential, 1.95 m2
-    big = layout_options.min_cells(neat, MODULES[540].area_m2)     # 540 W CEP9, 2.58 m2
-    assert small == 6 and big == 5
+    best = layout_options.OPTIONS[2]                               # 16 m2
+    small = layout_options.min_cells(best, MODULES[420].area_m2)   # 420 W residential, 1.95 m2
+    big = layout_options.min_cells(best, MODULES[540].area_m2)     # 540 W CEP9, 2.58 m2
+    assert small == 8 and big == 6
+    neat = layout_options.OPTIONS[1]                               # 6 m2 since 30 Nov 2026: the 2 x 2 minimum rules
+    assert layout_options.min_cells(neat, MODULES[540].area_m2) == 4
+    old = layout_options.make_options(neat_min_area_m2=12)[1]      # the old 12 m2
+    assert layout_options.min_cells(old, MODULES[420].area_m2) == 6 and layout_options.min_cells(old, MODULES[540].area_m2) == 5
 
 
 def test_classify_says_why_a_panel_was_left_out():

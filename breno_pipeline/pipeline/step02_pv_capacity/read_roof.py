@@ -32,6 +32,7 @@ from step01_select_host.find_building import find_building
 from . import existing_panels, ortho
 from .grid import upsample
 from .layout import get_module
+from . import lidar_roof
 from .lidar_roof import read_roof_from_tiles, usable_mask
 
 MIN_LIDAR_COVERAGE = 0.9  # share of roof cells with LiDAR points
@@ -120,7 +121,7 @@ def height_image(height, roof, path):
     Image.fromarray(out.astype(np.uint8)).save(path)
 
 
-def usable_with_panels(lroof, panels, roof_state, keep_out=None, reserved=None):
+def usable_with_panels(lroof, panels, roof_state, keep_out=None, reserved=None, edge_setback=None, clearance=None):
     """Usable cells when the existing panels are ignored ("empty") or kept ("existing").
 
     keep_out: look-alikes (e.g. solar water heaters) that stay on the roof either way;
@@ -132,9 +133,10 @@ def usable_with_panels(lroof, panels, roof_state, keep_out=None, reserved=None):
     free = (lroof.surface_id >= 0) & ~lower & ~keep_out
     if roof_state == "empty":
         usable = usable_mask(lroof.roof, (free | panels) & ~lower & ~keep_out,
-                             (lroof.obstacle & ~panels) | keep_out, lroof.grid.res)
+                             (lroof.obstacle & ~panels) | keep_out, lroof.grid.res, edge_setback, clearance)
     else:
-        usable = usable_mask(lroof.roof, free & ~panels, lroof.obstacle | panels | keep_out, lroof.grid.res)
+        usable = usable_mask(lroof.roof, free & ~panels, lroof.obstacle | panels | keep_out, lroof.grid.res,
+                             edge_setback, clearance)
     return usable if reserved is None else usable & ~reserved
 
 
@@ -152,9 +154,9 @@ def load_reserved(path, refcat, grid):
 
 
 def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state="empty", panel_wp=540,
-              reserved_path=None):
+              reserved_path=None, edge_setback=None, clearance=None):
     record, fp = find_building(address, lat, lon)
-    lroof = read_roof_from_tiles(fp, laz_dir, refcat=record.refcat)
+    lroof = read_roof_from_tiles(fp, laz_dir, refcat=record.refcat, edge_setback=edge_setback, clearance=clearance)
     if lroof is None:
         raise SystemExit("No LiDAR tile in --laz-dir covers this building. Download the tile first.")
     fine = lroof.grid.finer(FACTOR)
@@ -184,8 +186,8 @@ def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state=
             reserved, reasons = load_reserved(reserved_path, record.refcat, grid)
             summary["reserved_m2"] = round(float((reserved & lroof.roof).sum() * grid.cell_area), 1)
             summary["reserved_reason"] = "; ".join(sorted(set(r for r in reasons if r)))
-        empty = usable_with_panels(lroof, panels, "empty", look_alikes, reserved)
-        new_only = usable_with_panels(lroof, panels, "existing", look_alikes, reserved)
+        empty = usable_with_panels(lroof, panels, "empty", look_alikes, reserved, edge_setback, clearance)
+        new_only = usable_with_panels(lroof, panels, "existing", look_alikes, reserved, edge_setback, clearance)
         summary["usable_empty_roof_m2"] = round(float(empty.sum() * grid.cell_area), 1)
         summary["usable_new_only_m2"] = round(float(new_only.sum() * grid.cell_area), 1)
         usable = empty if roof_state == "empty" else new_only
@@ -194,6 +196,8 @@ def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state=
         summary["method"] = "lidar + photo (existing panels)"
         classes[panels_fine] = CLASSES.index("solar_panel")
 
+    summary["edge_setback_m"] = lidar_roof.EDGE_SETBACK_M if edge_setback is None else edge_setback
+    summary["obstacle_clearance_m"] = lidar_roof.OBSTACLE_CLEARANCE_M if clearance is None else clearance
     result = {
         "building": {"refcat": record.refcat, "address": record.catastro_address,
                      "query": record.query, "year_built": record.year_built,
@@ -256,11 +260,16 @@ def main():
                     help="panel (watts) whose catalogue size counts the existing panels: 540 (default, cep9_540) or 420")
     ap.add_argument("--reserved", help="GeoJSON (EPSG:25831) of roof areas kept free on purpose, e.g. for a future extension; "
                     "never usable. Optional 'refcat' and 'reason' properties per feature")
+    ap.add_argument("--edge-setback", type=float, default=None,
+                    help="metres kept free along the roof edge (default 0: panels anywhere in the LiDAR good zone). "
+                         "A real project may need one for fire access (CTE DB-SI / local rules), e.g. 1")
+    ap.add_argument("--obstacle-clearance", type=float, default=None,
+                    help="metres kept free around LiDAR obstacles (default 0), e.g. 0.5")
     args = ap.parse_args()
     if not args.address and (args.lat is None or args.lon is None):
         ap.error("give an address, or both --lat and --lon")
     result = read_roof(args.laz_dir, args.address, args.lat, args.lon, args.out, args.roof_state, args.panel_wp,
-                       args.reserved)
+                       args.reserved, args.edge_setback, args.obstacle_clearance)
     roof = {k: v for k, v in result["roof"].items() if k not in ("existing_panel_blocks", "existing_panel_rectangles")}
     print(json.dumps({"building": result["building"], "roof": roof, "photo_error": result["photo_error"]}, indent=2, default=str))
 

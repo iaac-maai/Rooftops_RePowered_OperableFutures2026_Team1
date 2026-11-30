@@ -45,9 +45,12 @@ def test_flat_roof_with_stair_housing_and_ac_unit():
     assert len(big) == 2
     assert 8 <= big[0]["area_m2"] <= 11 and abs(big[0]["height_m"] - 2.8) < 0.15
     assert 0.75 <= big[1]["area_m2"] <= 2.0 and abs(big[1]["height_m"] - 0.8) < 0.15
-    # free = roof minus obstacles; usable also loses a 1 m edge strip and 0.5 m clearances
+    # free = roof minus obstacles; by default (30 Nov 2026) usable = the whole good zone, no extra setback
     assert 285 <= s["free_area_m2"] <= 292
-    assert 190 <= s["usable_area_m2"] < s["free_area_m2"]
+    assert s["usable_area_m2"] == s["free_area_m2"]
+    # with the old 1 m edge strip and 0.5 m clearances (still available as parameters) it loses about a third
+    old = read_roof_lidar(FP, np.column_stack([x, y, z]), edge_setback=1.0, clearance=0.5).summary
+    assert 190 <= old["usable_area_m2"] < s["free_area_m2"]
 
 
 def test_small_raised_terrace_is_an_obstacle_but_set_back_floor_is_a_surface():

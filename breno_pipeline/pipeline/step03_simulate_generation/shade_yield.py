@@ -41,7 +41,7 @@ from step02_pv_capacity.layout import CATALOGUE, DEFAULT_MODULE, MODULES, Layout
 
 from .energy import yield_for_layout
 from .horizon import horizons, surface_model
-from .options import ONE_DEEP_MIN_PANELS, OPTIONS, all_options
+from .options import ONE_DEEP_MIN_PANELS, OPTIONS, all_options, make_options
 from .weather import DEFAULT_PATH, load_tmy
 
 MOUNT_HEIGHT_M = 0.4   # panel centre above the roof surface
@@ -85,14 +85,15 @@ def usable_geojson(usable):
 
 
 def analyse(lroof, footprint, laz_dir, weather, lat, lon, usable=None, max_shade_loss=MAX_SHADE_LOSS,
-            max_panels=None, module=DEFAULT_MODULE, surface=None, orient="building"):
+            max_panels=None, module=DEFAULT_MODULE, surface=None, orient="building", ew=None):
     """Steps 3 + 4 for one roof and one panel model. Returns (kept layout, yearly kWh
     per kept panel, shade loss per kept panel, hourly kWh of the kept panels, dropped
     panels, hourly kWh of each kept panel as an (n_panels, n_hours) array).
-    surface: (grid, dsm) from surface_model, to reuse it across panel models."""
+    surface: (grid, dsm) from surface_model, to reuse it across panel models.
+    ew: East-West layout settings for lay_out_ew (valley_gap, side_gap, ...)."""
     if usable is None:
         usable = lroof.grid.cells_to_polygon(lroof.usable)
-    layout = lay_out_oriented(usable, footprint, orient, module=module)
+    layout = lay_out_oriented(usable, footprint, orient, module=module, ew=ew)
     if not layout.count:
         return layout, np.zeros(0), np.zeros(0), np.zeros(len(weather)), [], np.zeros((0, len(weather)))
     grid, dsm = surface if surface is not None else surface_model(footprint, laz_dir)
@@ -104,15 +105,15 @@ def analyse(lroof, footprint, laz_dir, weather, lat, lon, usable=None, max_shade
     return layout.subset(keep), kwh[keep], loss[keep], hourly, dropped, per_panel[keep]
 
 
-def variants_for(layout, kwh, per_panel, weather, one_deep_min=None):
+def variants_for(layout, kwh, per_panel, weather, one_deep_min=None, options=None):
     """The three layout options (options.py) for one analysed layout.
     Returns a list of (option dict, keep mask, number of blocks, hourly kWh, weak mask).
     The block areas are judged with this panel model's size, so a 540 W panel needs fewer panels."""
     cells = layout.cells if layout.cells is not None else [(0, i) for i in range(layout.count)]
     chosen = all_options(cells, kwh, layout.module.long_m * layout.module.short_m, one_deep_min,
-                         layout.azimuths if layout.kind == "ew" else None)
+                         layout.azimuths if layout.kind == "ew" else None, options)
     out = []
-    for o in OPTIONS:
+    for o in (options or OPTIONS):
         keep, n_blocks, weak = chosen[o["id"]]
         hourly = per_panel[keep].sum(axis=0) if keep.any() else np.zeros(len(weather))
         out.append((o, keep, n_blocks, hourly, weak))
@@ -212,11 +213,15 @@ def options_png(fp, usable, items, path):
 def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
                 weather_path=DEFAULT_PATH, out="roof", max_shade_loss=MAX_SHADE_LOSS, max_panels=None,
                 panel_wp=420, layout_option="max", compare_wp=None, orient="building", panel_size=None, portrait=False,
-                one_deep_min=None):
+                one_deep_min=None, neat_min_share=None, neat_min_area_m2=None, ew=None,
+                edge_setback=None, obstacle_clearance=None):
     """Steps 3 + 4. panel_wp and layout_option pick the layout the main outputs use;
     compare_wp lists the panel wattages to work the three options out for (default: panel_wp only).
     panel_size = (length_m, width_m) replaces the catalogue size of the panel_wp module for this run
-    (for example the size of the panel really installed); portrait=True puts the long side up the slope."""
+    (for example the size of the panel really installed); portrait=True puts the long side up the slope.
+    neat_min_share / neat_min_area_m2 change the neat rule (options.make_options); ew = lay_out_ew settings;
+    edge_setback / obstacle_clearance apply when the roof is read here (no usable_path)."""
+    options = make_options(neat_min_share, neat_min_area_m2)
     Path(out).parent.mkdir(parents=True, exist_ok=True)   # data\\pv does not exist on a fresh clone
     if layout_option not in {o["id"] for o in OPTIONS}:
         raise SystemExit(f"unknown layout {layout_option}; choose from {[o['id'] for o in OPTIONS]}")
@@ -236,7 +241,7 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
     module = modules[int(panel_wp)]
     wps = sorted({module.wp, *[modules[int(w)].wp for w in (compare_wp or []) if int(w) in modules]})
     record, fp = find_building(address, lat, lon)
-    lroof = read_roof_from_tiles(fp, laz_dir, refcat=record.refcat)
+    lroof = read_roof_from_tiles(fp, laz_dir, refcat=record.refcat, edge_setback=edge_setback, clearance=obstacle_clearance)
     if lroof is None:
         raise SystemExit("No LiDAR tile in --laz-dir covers this building. Download the tile first.")
     if not Path(weather_path).exists():
@@ -257,12 +262,12 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
         mod = modules[wp]
         full, kwh, loss, _, dropped, per_panel = analyse(
             lroof, fp, laz_dir, weather, record.lat, record.lon, usable, max_shade_loss, max_panels,
-            module=mod, surface=surface if surface[0] is not None else None, orient=orient)
+            module=mod, surface=surface if surface[0] is not None else None, orient=orient, ew=ew)
         if full.orientation_table and wp == module.wp:
             orient_table = full.orientation_table
         pics = []
         fits = full.count + len(dropped)
-        for o, keep, n_blocks, hourly, weak in variants_for(full, kwh, per_panel, weather, one_deep_min):
+        for o, keep, n_blocks, hourly, weak in variants_for(full, kwh, per_panel, weather, one_deep_min, options):
             lay = full.subset(keep)
             summary = summarise(lay, kwh[keep], loss[keep], hourly, weather)
             hourly_file = f"{out}_hourly_{wp}_{o['id']}.csv"
@@ -298,7 +303,8 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
                    for p, k, s in zip(layout.panels, kwh, loss)],
         "variants": variants,
         "orientation": {"mode": orient, "azimuth_deg": round(layout.azimuth_deg, 1), "tried": orient_table,
-                        "layout_kind": layout.kind, "one_deep_rows": one_deep_min},
+                        "layout_kind": layout.kind, "one_deep_rows": one_deep_min, "ew": ew or {}},
+        "rules": {"neat": next(o for o in options if o["id"] == "neat"), "max_shade_loss": max_shade_loss},
     }
     Path(f"{out}_yield.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
     write_hourly(f"{out}_hourly.csv", weather.times, hourly)
@@ -318,6 +324,18 @@ def case_layout_defaults(case):
     from step01_select_host.cases import load_case
     roofs = load_case(case)["host"]["roofs"]
     return {k: v for k, v in (roofs[0].get("layout") or {}).items() if k in ("orient", "one_deep_rows")}
+
+
+def ew_settings(args):
+    """lay_out_ew keyword arguments from the command line (only the ones given)."""
+    ew = {}
+    if args.ew_pair_gap is not None:
+        ew["valley_gap"] = args.ew_pair_gap
+    if args.ew_side_gap is not None:
+        ew["side_gap"] = args.ew_side_gap
+    if args.ew_building_axis_only:
+        ew["cross_axis"] = False
+    return ew
 
 
 def main():
@@ -354,6 +372,20 @@ def main():
     ap.add_argument("--one-deep-rows", type=int,
                     help="neat and best blocks: also accept a single row of at least this many panels "
                          f"(e.g. {ONE_DEEP_MIN_PANELS}; ASSUMPTION; default off unless the case file sets it)")
+    ap.add_argument("--neat-min-share", type=float,
+                    help="neat blocks: a panel joins a block at this share of the roof's p90 yield (default 0.75)")
+    ap.add_argument("--neat-min-area", type=float,
+                    help="neat blocks: smallest block, m2 of panels (default 6)")
+    ap.add_argument("--ew-pair-gap", type=float,
+                    help="East-West: gap after every back-to-back pair, metres (default 0.40)")
+    ap.add_argument("--ew-side-gap", type=float,
+                    help="East-West: gap between panels side by side in a row, metres (default 0.02, clamp gap)")
+    ap.add_argument("--ew-building-axis-only", action="store_true",
+                    help="East-West: only try rows along the building's own axis (default: also the other axis)")
+    ap.add_argument("--edge-setback", type=float,
+                    help="without --usable: metres kept free along the roof edge (default 0; e.g. 1 for a fire-access rule)")
+    ap.add_argument("--obstacle-clearance", type=float,
+                    help="without --usable: metres kept free around LiDAR obstacles (default 0)")
     ap.add_argument("--case", help="step 01 case name (step01_select_host/cases/<case>.json): its host roof's "
                                    "'layout' block sets the defaults of --orient and --one-deep-rows")
     ap.add_argument("--out", default="roof", help="output name, without extension")
@@ -380,7 +412,8 @@ def main():
         compare = [w for w in compare if w == args.panel_wp] or [args.panel_wp]
     result = shade_yield(args.laz_dir, args.address, args.lat, args.lon, args.usable, args.weather, args.out,
                          args.max_shade, args.max_panels, args.panel_wp, args.layout, compare, args.orient, size, args.portrait,
-                         args.one_deep_rows)
+                         args.one_deep_rows, args.neat_min_share, args.neat_min_area, ew_settings(args),
+                         args.edge_setback, args.obstacle_clearance)
     print(json.dumps({k: result.get(k) for k in ("building", "yield", "usable_area_m2")}, indent=2))
     print("\nLayout options (choose with --panel-wp and --layout):")
     for v in result["variants"]:
