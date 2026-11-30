@@ -37,7 +37,8 @@ from shapely.ops import unary_union
 from step01_select_host.find_building import find_building
 from step02_pv_capacity.lidar_roof import read_roof_from_tiles
 from step02_pv_capacity.read_roof import lidar_only
-from step02_pv_capacity.layout import CATALOGUE, DEFAULT_MODULE, MODULES, Layout, Module, get_module, lay_out_oriented
+from step02_pv_capacity.layout import (CATALOGUE, DEFAULT_MODULE, EDGE_TOLERANCE_M, MODULES, Layout, Module, get_module,
+                                       lay_out_oriented)
 
 from .energy import yield_for_layout
 from .horizon import horizons, surface_model
@@ -56,6 +57,22 @@ def panel_heights(lroof, centres):
     z = lroof.dsm[row, col]
     fallback = np.nanmedian(lroof.dsm) if np.isfinite(lroof.dsm).any() else 0.0
     return np.where(np.isfinite(z), z, fallback) + MOUNT_HEIGHT_M
+
+
+def existing_rectangles(usable_path, existing_path=None):
+    """Rectangles of panels already on the roof (step 02 <out>_existing_panels.geojson), as polygons, to seed the
+    East-West layout. existing_path None = the file next to usable_path, used only when that step 02 run treated
+    the roof as empty (roof_state "empty"; otherwise the real panels stay and are not usable). [] if none."""
+    if existing_path is None and usable_path:
+        stem = str(usable_path).replace("_usable.geojson", "")
+        step2 = Path(f"{stem}.json")
+        if not step2.exists() or json.loads(step2.read_text(encoding="utf-8"))["roof"].get("roof_state") != "empty":
+            return []
+        existing_path = f"{stem}_existing_panels.geojson"
+    if not existing_path or not Path(existing_path).exists():
+        return []
+    fc = json.loads(Path(existing_path).read_text(encoding="utf-8"))
+    return [shape(f["geometry"]) for f in fc.get("features", [])]
 
 
 def load_usable(path):
@@ -85,7 +102,8 @@ def usable_geojson(usable):
 
 
 def analyse(lroof, footprint, laz_dir, weather, lat, lon, usable=None, max_shade_loss=MAX_SHADE_LOSS,
-            max_panels=None, module=DEFAULT_MODULE, surface=None, orient="building", ew=None):
+            max_panels=None, module=DEFAULT_MODULE, surface=None, orient="building", ew=None,
+            edge_tolerance=EDGE_TOLERANCE_M, seeds=None):
     """Steps 3 + 4 for one roof and one panel model. Returns (kept layout, yearly kWh
     per kept panel, shade loss per kept panel, hourly kWh of the kept panels, dropped
     panels, hourly kWh of each kept panel as an (n_panels, n_hours) array).
@@ -93,7 +111,8 @@ def analyse(lroof, footprint, laz_dir, weather, lat, lon, usable=None, max_shade
     ew: East-West layout settings for lay_out_ew (valley_gap, side_gap, ...)."""
     if usable is None:
         usable = lroof.grid.cells_to_polygon(lroof.usable)
-    layout = lay_out_oriented(usable, footprint, orient, module=module, ew=ew)
+    layout = lay_out_oriented(usable, footprint, orient, module=module, ew=ew, edge_tolerance=edge_tolerance,
+                              seeds=seeds)
     if not layout.count:
         return layout, np.zeros(0), np.zeros(0), np.zeros(len(weather)), [], np.zeros((0, len(weather)))
     grid, dsm = surface if surface is not None else surface_model(footprint, laz_dir)
@@ -214,7 +233,7 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
                 weather_path=DEFAULT_PATH, out="roof", max_shade_loss=MAX_SHADE_LOSS, max_panels=None,
                 panel_wp=420, layout_option="max", compare_wp=None, orient="building", panel_size=None, portrait=False,
                 one_deep_min=None, neat_min_share=None, neat_min_area_m2=None, ew=None,
-                edge_setback=None, obstacle_clearance=None):
+                edge_setback=None, obstacle_clearance=None, edge_tolerance=EDGE_TOLERANCE_M, existing_panels=None):
     """Steps 3 + 4. panel_wp and layout_option pick the layout the main outputs use;
     compare_wp lists the panel wattages to work the three options out for (default: panel_wp only).
     panel_size = (length_m, width_m) replaces the catalogue size of the panel_wp module for this run
@@ -248,6 +267,8 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
         raise SystemExit(f"No weather file at {weather_path}. Run: python -m step03_simulate_generation.weather")
     weather = load_tmy(weather_path)
     usable = load_usable(usable_path) if usable_path else lroof.grid.cells_to_polygon(lroof.usable)
+    # existing_panels: None = find them next to --usable; "" = do not use them
+    seeds = [] if existing_panels == "" else existing_rectangles(usable_path, existing_panels or None)
     surface = surface_model(fp, laz_dir)
 
     usable_fc = usable_geojson(usable)
@@ -262,7 +283,8 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
         mod = modules[wp]
         full, kwh, loss, _, dropped, per_panel = analyse(
             lroof, fp, laz_dir, weather, record.lat, record.lon, usable, max_shade_loss, max_panels,
-            module=mod, surface=surface if surface[0] is not None else None, orient=orient, ew=ew)
+            module=mod, surface=surface if surface[0] is not None else None, orient=orient, ew=ew,
+            edge_tolerance=edge_tolerance, seeds=seeds)
         if full.orientation_table and wp == module.wp:
             orient_table = full.orientation_table
         pics = []
@@ -303,7 +325,8 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
                    for p, k, s in zip(layout.panels, kwh, loss)],
         "variants": variants,
         "orientation": {"mode": orient, "azimuth_deg": round(layout.azimuth_deg, 1), "tried": orient_table,
-                        "layout_kind": layout.kind, "one_deep_rows": one_deep_min, "ew": ew or {}},
+                        "layout_kind": layout.kind, "one_deep_rows": one_deep_min, "ew": ew or {},
+                        "edge_tolerance_m": edge_tolerance, "existing_panel_rectangles_seeded": len(seeds)},
         "rules": {"neat": next(o for o in options if o["id"] == "neat"), "max_shade_loss": max_shade_loss},
     }
     Path(f"{out}_yield.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
@@ -378,6 +401,14 @@ def main():
                     help="East-West: gap after every back-to-back pair, metres (default 0.40)")
     ap.add_argument("--ew-side-gap", type=float,
                     help="East-West: gap between panels side by side in a row, metres (default 0.02, clamp gap)")
+    ap.add_argument("--edge-tolerance", type=float, default=EDGE_TOLERANCE_M,
+                    help=f"metres a panel edge may cross the usable boundary (default {EDGE_TOLERANCE_M}: half a "
+                         "0.5 m LiDAR cell, ASSUMPTION)")
+    ap.add_argument("--existing-panels",
+                    help="step 02 <out>_existing_panels.geojson: real panel rectangles, filled first with their own grid "
+                         "(East-West). Default: the file next to --usable, when step 02 treated the roof as empty")
+    ap.add_argument("--ignore-existing-panels", action="store_true",
+                    help="do not seed the layout with the existing-panel rectangles")
     ap.add_argument("--edge-setback", type=float,
                     help="without --usable: metres kept free along the roof edge (default 0; e.g. 1 for a fire-access rule)")
     ap.add_argument("--obstacle-clearance", type=float,
@@ -409,7 +440,8 @@ def main():
     result = shade_yield(args.laz_dir, args.address, args.lat, args.lon, args.usable, args.weather, args.out,
                          args.max_shade, args.max_panels, args.panel_wp, args.layout, compare, args.orient, size, args.portrait,
                          args.one_deep_rows, args.neat_min_share, args.neat_min_area, ew_settings(args),
-                         args.edge_setback, args.obstacle_clearance)
+                         args.edge_setback, args.obstacle_clearance, args.edge_tolerance,
+                         "" if args.ignore_existing_panels else args.existing_panels)
     print(json.dumps({k: result.get(k) for k in ("building", "yield", "usable_area_m2")}, indent=2))
     print("\nLayout options (choose with --panel-wp and --layout):")
     for v in result["variants"]:

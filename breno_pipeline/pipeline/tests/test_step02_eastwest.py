@@ -29,7 +29,7 @@ def test_panel_count_on_a_made_up_rectangle_matches_a_hand_count():
     along = 4 * MOD.long_m + 3 * lo.EW_SIDE_GAP_M
     across = 4 * DEPTH + lo.EW_VALLEY_GAP_M
     roof = box(0, 0, along + 0.3, across + 0.3)                # 0.3 m spare: the search moves in 0.25 m steps
-    lay = lo.lay_out_ew(roof, roof, module=MOD)
+    lay = lo.lay_out_ew(roof, roof, module=MOD, edge_tolerance=0)
     assert lay.kind == "ew" and lay.count == 16                # hand count: 4 per row x 4 half-rows
     az = np.array(lay.azimuths)
     assert lay.azimuth_deg == pytest.approx(180.0)             # long edge east-west: halves face south and north
@@ -83,21 +83,21 @@ def test_ew_pair_has_no_inner_gap_and_the_pair_gap_is_a_parameter():
     assert lo.EW_RIDGE_GAP_M == 0.0 and lo.EW_VALLEY_GAP_M == 0.40 and lo.EW_SIDE_GAP_M == 0.02
     roof = box(0, 0, 2 * MOD.long_m + 0.5, 4 * DEPTH + 0.60 + 0.01)   # 2 pairs with a 0.60 m gap, 1 cm spare
     for gap in (0.40, 0.60):
-        lay = lo.lay_out_ew(roof, roof, module=MOD, valley_gap=gap)
+        lay = lo.lay_out_ew(roof, roof, module=MOD, edge_tolerance=0, valley_gap=gap)
         v = np.diff(_rows_across(lay))
         assert lay.count == 8                                          # 2 per row x 4 half-rows
         assert v[0] == pytest.approx(DEPTH, abs=1e-3)                  # halves of a pair touch: no inner gap
         assert v[1] == pytest.approx(DEPTH + gap, abs=1e-3)            # the pair gap is the parameter
         assert v[2] == pytest.approx(DEPTH, abs=1e-3)
     # a 0.80 m gap no longer fits two pairs on this roof: 1 whole pair (4 panels) + a lone half-row (2) is left
-    wide = lo.lay_out_ew(roof, roof, module=MOD, valley_gap=0.80)
+    wide = lo.lay_out_ew(roof, roof, module=MOD, edge_tolerance=0, valley_gap=0.80)
     assert wide.count == 6 and lo.whole_pairs(wide.cells) == 2
 
 
 def test_side_gap_is_a_parameter():
     roof = box(0, 0, 4 * MOD.long_m + 3 * 0.02 + 0.01, 2 * DEPTH + 0.01)   # 4 panels at 2 cm, not at 5 cm
-    assert lo.lay_out_ew(roof, roof, module=MOD).count == 8
-    assert lo.lay_out_ew(roof, roof, module=MOD, side_gap=0.05).count == 6
+    assert lo.lay_out_ew(roof, roof, module=MOD, edge_tolerance=0).count == 8
+    assert lo.lay_out_ew(roof, roof, module=MOD, side_gap=0.05, edge_tolerance=0).count == 6
 
 
 def test_a_column_of_whole_pairs_is_kept_by_the_neat_rule():
@@ -125,7 +125,7 @@ def test_with_setback_0_a_panel_can_touch_the_good_zone_edge():
     assert not usable_mask(roof, roof.copy(), np.zeros_like(roof), res=0.5, edge_setback=1.0)[2, 2]
     # and the layout puts a panel flush against the zone's edge
     zone = box(0, 0, 3 * MOD.long_m + 2 * 0.02, 2 * DEPTH)                    # exactly 3 along x 1 pair, no spare
-    lay = lo.lay_out_ew(zone, zone, module=MOD)
+    lay = lo.lay_out_ew(zone, zone, module=MOD, edge_tolerance=0)
     assert lay.count == 6
     minx, miny, maxx, maxy = np.array([p.bounds for p in lay.panels]).T
     assert minx.min() == pytest.approx(0, abs=1e-6) and maxy.max() == pytest.approx(zone.bounds[3], abs=1e-6)
@@ -140,8 +140,8 @@ def test_offset_search_finds_an_extra_row_on_a_made_up_rectangle():
     w = 3 * MOD.long_m + 2 * 0.02 + 0.03
     h = 3 * 2 * DEPTH + 2 * 0.40 + 0.03
     zone = box(0, 0.13, w, 0.13 + h).union(box(6.0, 0.0, 6.5, 0.2))
-    new = lo.lay_out_ew(zone, zone, module=MOD)
-    old = lo.lay_out_ew(zone, zone, module=MOD, shift_step=0.25)
+    new = lo.lay_out_ew(zone, zone, module=MOD, edge_tolerance=0)
+    old = lo.lay_out_ew(zone, zone, module=MOD, shift_step=0.25, edge_tolerance=0)
     assert new.count == 18 and lo.whole_pairs(new.cells) == 9
     assert old.count == 15 and lo.whole_pairs(old.cells) == 6               # 2 pairs + 1 half-row per column
 
@@ -152,7 +152,7 @@ def test_rotated_roof_panels_run_parallel_to_its_long_edge():
     # (145 is the one closer to south), never 90/270 or the long-edge direction.
     from shapely import affinity
     roof = affinity.rotate(box(0, 0, 30, 12), 35, origin=(0, 0))
-    lay = lo.lay_out_ew(roof, roof, module=MOD)
+    lay = lo.lay_out_ew(roof, roof, module=MOD, edge_tolerance=0)
     assert lay.kind == "ew"
     for p in lay.panels:
         ring = np.asarray(p.exterior.coords)[:5]
@@ -174,3 +174,67 @@ def test_rotated_roof_panels_run_parallel_to_its_long_edge():
     poa = plane_of_array(weather, np.array([40.0]), np.array([145.0]), np.ones((lay.count, 1)), np.ones(lay.count),
                          lay.tilt_deg, lay.panel_azimuths())
     assert poa[az == 145.0, 0].min() > poa[az == 325.0, 0].max()           # sun from 145 deg: that half gets more
+
+
+# ---- real panels prove the space: edge tolerance and existing-panel rectangles (30 Nov 2026) --------------
+
+def _raster_zone(shape_):
+    """The good zone as step 02 builds it: 0.5 m LiDAR cells whose centre is on the roof, joined by their EDGES."""
+    from step02_pv_capacity.grid import Grid
+    g = Grid.around(shape_, 0.5)
+    return g.cells_to_polygon(g.mask(shape_))
+
+
+def test_a_strip_exactly_two_540w_pairs_wide_gets_two_pairs():
+    # hand count: across, 2 pairs = 4 x 1.117 + 0.40 = 4.868 m exactly; along 12 m, 5 panels (5 x 2.279 + 4 x 0.02
+    # = 11.475 m) -> 4 half-rows x 5 = 20 panels. The strip is turned 35 deg, so its LiDAR cells form a staircase.
+    from shapely import affinity
+    width = 4 * DEPTH + lo.EW_VALLEY_GAP_M
+    strip = affinity.rotate(box(0, 0, 12.0, width), 35, origin=(0, 0))
+    zone = _raster_zone(strip)
+    lay = lo.lay_out_ew(zone, strip, module=MOD)                       # default: half-cell tolerance
+    assert lo.EDGE_TOLERANCE_M == pytest.approx(0.25)
+    assert lay.count == 20 and lo.whole_pairs(lay.cells) == 10 and len({j for j, _ in lay.cells}) == 4
+    strict = lo.lay_out_ew(zone, strip, module=MOD, edge_tolerance=0)   # panels fully inside the cells
+    assert strict.count == 14 and len({j for j, _ in strict.cells}) == 3   # the staircase costs a half-row
+
+
+def test_existing_panel_rectangles_are_usable():
+    from shapely import affinity
+    from step02_pv_capacity.read_roof import merge_existing
+    # step 02: the rectangles are merged into the good zone (roof treated as empty)
+    good = box(0, 0, 10, 10)
+    real = [[[12, 0], [20, 0], [20, 3], [12, 3], [12, 0]]]
+    merged = merge_existing(good, real)
+    assert merged.area == pytest.approx(100 + 24) and merged.contains(box(12.1, 0.1, 19.9, 2.9))
+    assert merge_existing(None, real).area == pytest.approx(24)
+    # step 03: a real rectangle exactly 3 x 540 W along and 1 pair across (6.877 x 2.234 m), turned 35 deg, NOT in
+    # the LiDAR zone at all (e.g. the tilted panels read as rough): seeding fills it with its own grid -> 6 panels.
+    rect = affinity.rotate(box(0, 0, 3 * MOD.long_m + 2 * lo.EW_SIDE_GAP_M, 2 * DEPTH), 35, origin=(0, 0))
+    footprint = affinity.rotate(box(-5, -5, 25, 15), 35, origin=(0, 0))
+    lay = lo.lay_out_ew(None, footprint, module=MOD, seeds=[rect])
+    assert lay.count == 6 and lo.whole_pairs(lay.cells) == 3
+    assert all(rect.buffer(lo.EDGE_TOLERANCE_M + 1e-6, join_style="mitre").contains(p) for p in lay.panels)
+    # with a zone around it as well, the seed is filled first and the rest keeps the 0.40 m gap from it
+    zone = affinity.rotate(box(-3, -3, 12, 6), 35, origin=(0, 0))
+    both = lo.lay_out_ew(zone, footprint, module=MOD, seeds=[rect])
+    seed_panels = [p for p in both.panels if rect.buffer(lo.EDGE_TOLERANCE_M + 1e-6, join_style="mitre").contains(p)]
+    assert len(seed_panels) == 6
+    others = [p for p in both.panels if p not in seed_panels]
+    assert others and min(p.distance(q) for p in others for q in seed_panels) >= lo.SEED_GAP_M - 1e-3
+    # the seed's rows and the rest's rows never share a row number (no block across two grids)
+    rows_seed = {j for (j, _), p in zip(both.cells, both.panels) if p in seed_panels}
+    rows_rest = {j for (j, _), p in zip(both.cells, both.panels) if p not in seed_panels}
+    assert not rows_seed & rows_rest and min(rows_rest) % 2 == 0
+
+
+def test_step03_finds_the_existing_rectangles_next_to_the_usable_file(tmp_path):
+    import json
+    from step03_simulate_generation.shade_yield import existing_rectangles
+    stem = tmp_path / "roof"
+    fc = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {},
+          "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]]]}}]}
+    (tmp_path / "roof_existing_panels.geojson").write_text(json.dumps(fc))
+    for state, n in (("empty", 1), ("existing", 0)):
+        (tmp_path / "roof.json").write_text(json.dumps({"roof": {"roof_state": state}}))
+        assert len(existing_rectangles(f"{stem}_usable.geojson")) == n   # kept panels are not usable space

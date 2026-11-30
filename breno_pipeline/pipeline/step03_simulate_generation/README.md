@@ -81,10 +81,10 @@ Changes made 15 Nov 2026 after review: a block is judged the same whichever way 
 **Changed 30 Nov 2026 (general rules, the same on every roof; see the step 02 README, "General packing rules", for the full list, the panel loss table and the blind check):**
 - Neat yield cut-off **75%** (was 85%), `--neat-min-share`; smallest neat block **6 m²** (was 12), `--neat-min-area`.
 - In East-West layouts a back-to-back pair counts as 2 panels across, so **a single column of whole pairs is a block** (a narrow strip beside a courtyard or parapet is kept). A lone half or a single panel is never a block.
-- East-West flags: `--ew-pair-gap` (default 0.40 m), `--ew-side-gap` (0.02 m). Pairs always run along the building's long axis; each half's real azimuth goes into the yield. Without `--usable`: `--edge-setback`, `--obstacle-clearance` (default 0).
+- East-West flags: `--ew-pair-gap` (default 0.40 m), `--ew-side-gap` (0.02 m). Every layout: `--edge-tolerance` (0.25 m, how far a panel may cross the usable boundary). East-West: the existing-panel rectangles next to `--usable` are filled first (`--existing-panels`, `--ignore-existing-panels`). Pairs always run along the building's long axis; each half's real azimuth goes into the yield. Without `--usable`: `--edge-setback`, `--obstacle-clearance` (default 0).
 - `<out>_yield.json` now records the neat rule used (`rules`) and the East-West settings (`orientation.ew`).
 
-Tests behind the new defaults (East-West, 540 W, the new good zone and packing; neat panels, then kWh a year):
+Tests behind the new defaults (East-West, 540 W, the new good zone and packing; neat panels, then kWh a year). These were run before the 0.25 m edge tolerance and the real-rectangles-first rule were added (later on 30 Nov 2026, step 02 README), which add panels on both roofs (Institut neat 138 → 162, A160 276 → 291). The comparison between the cut-offs and block sizes is what they are for:
 
 | Neat cut-off / smallest block | Institut 6 m² | Institut 12 m² | A160 6 m² | A160 12 m² |
 |---|---|---|---|---|

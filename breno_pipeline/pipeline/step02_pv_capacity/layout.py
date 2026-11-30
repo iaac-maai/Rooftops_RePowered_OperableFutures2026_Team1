@@ -40,6 +40,11 @@ EW_VALLEY_GAP_M = 0.40     # gap after every pair: measured on ICGC orthophoto /
 EW_SIDE_GAP_M = 0.02       # between panels side by side in an EW row: the clamp gap. EcoFasten ClickFit guide adds 3/4 in
                            # (19 mm) per gap between modules; Unirac RM5 allows 1/4-1 in (6-25 mm). Change with --ew-side-gap.
 EW_SHIFT_STEP_M = 0.05     # EW grid offsets tried every 5 cm along and across the rows (was 0.25 m, 30 Nov 2026)
+LIDAR_CELL_M = 0.5         # the step 02 LiDAR grid (lidar_roof.GRID_RES)
+EDGE_TOLERANCE_M = LIDAR_CELL_M / 2   # a panel edge may cross the good-zone boundary by this much. ASSUMPTION
+                           # (30 Nov 2026): LiDAR resolution tolerance, half a cell. --edge-tolerance in step 03.
+SEED_GAP_M = 0.40          # gap kept between panels on a real panel rectangle and the panels laid around it
+                           # (= EW_VALLEY_GAP_M, the walkway). ASSUMPTION
 PANELS_CSV = Path(__file__).resolve().parent / "panels.csv"   # the panel catalogue: the only place panel sizes live
 DEFAULT_KEY = "residential_420"
 
@@ -147,15 +152,26 @@ def row_pitch(tilt_deg=TILT_DEG, winter_elevation_deg=WINTER_NOON_ELEVATION_DEG,
     return depth + rise / math.tan(math.radians(winter_elevation_deg))
 
 
-def lay_out(usable, footprint, tilt_deg=TILT_DEG, azimuth_deg=None, module=DEFAULT_MODULE):
-    """usable: shapely (multi)polygon of usable roof (EPSG:25831). Returns a Layout."""
+def with_tolerance(usable, tol=EDGE_TOLERANCE_M):
+    """The usable area grown by tol (square corners), so a panel edge may cross the good-zone boundary by up to
+    tol: the zone is made of 0.5 m LiDAR cells, so a panel turned to the building runs into the cells' staircase
+    edge although the real roof is there. ASSUMPTION: tol = half a LiDAR cell (LiDAR resolution tolerance)."""
+    if not tol or usable is None or usable.is_empty:
+        return usable
+    return usable.buffer(tol, join_style="mitre")
+
+
+def lay_out(usable, footprint, tilt_deg=TILT_DEG, azimuth_deg=None, module=DEFAULT_MODULE,
+            edge_tolerance=EDGE_TOLERANCE_M):
+    """usable: shapely (multi)polygon of usable roof (EPSG:25831). Returns a Layout.
+    edge_tolerance: how far a panel edge may cross the usable boundary (with_tolerance)."""
     if usable is None or usable.is_empty:
         return Layout([], azimuth_deg or 180.0, tilt_deg, module, [])
     az = facing_azimuth(footprint) if azimuth_deg is None else azimuth_deg
     # work in a frame where panels face "down" (south = -v): rotate by (az - 180)
     centre = footprint.centroid
     rot = az - 180.0
-    local = affinity.rotate(usable, rot, origin=centre)
+    local = affinity.rotate(with_tolerance(usable, edge_tolerance), rot, origin=centre)
     minx, miny, maxx, maxy = local.bounds
     long_m = module.long_m
     depth = module.short_m * math.cos(math.radians(tilt_deg))
@@ -198,15 +214,22 @@ def whole_pairs(cells):
     return sum(1 for j, i in have if j % 2 == 0 and (j + 1, i) in have)
 
 
-def _fit_ew(local, depth, long_m, side_gap, ridge_gap, valley_gap, shift_step):
+def _fit_ew(local, depth, long_m, side_gap, ridge_gap, valley_gap, shift_step, blocked=None):
     """Best grid of East-West half-rows inside `local` (a polygon in the frame where the first half faces -v).
     Tries every offset along (du) and across (dv) the rows in steps of shift_step and keeps the one with the
-    most whole pairs (then the most panels). Returns (boxes, cells)."""
+    most whole pairs (then the most panels). blocked: area no panel may touch (in the same frame).
+    Returns (boxes, cells)."""
+    if local is None or local.is_empty:
+        return [], []
     minx, miny, maxx, maxy = local.bounds
     pitch_u = long_m + side_gap
     period_v = 2 * depth + ridge_gap + valley_gap    # one pair and its gaps
     offsets = np.asarray(ew_row_offsets(depth, maxy - miny + period_v, ridge_gap, valley_gap))
     shapely.prepare(local)
+    if blocked is not None and not blocked.is_empty:
+        shapely.prepare(blocked)
+    else:
+        blocked = None
     best, best_cells, best_score = [], [], (-1, -1)
     for du in np.arange(0, pitch_u, shift_step):
         us = np.arange(minx + du, maxx - long_m + 1e-6, pitch_u)
@@ -218,6 +241,8 @@ def _fit_ew(local, depth, long_m, side_gap, ridge_gap, valley_gap, shift_step):
             V, U = np.meshgrid(vs, us, indexing="ij")
             rects = shapely.box(U.ravel(), V.ravel(), U.ravel() + long_m, V.ravel() + depth)
             ok = shapely.contains(local, rects)
+            if blocked is not None:
+                ok &= ~shapely.intersects(blocked, rects)
             if not ok.any():
                 continue
             J, I = np.meshgrid(np.arange(len(vs)), np.arange(len(us)), indexing="ij")
@@ -230,7 +255,7 @@ def _fit_ew(local, depth, long_m, side_gap, ridge_gap, valley_gap, shift_step):
 
 def lay_out_ew(usable, footprint, tilt_deg=EW_TILT_DEG, azimuth_deg=None, module=DEFAULT_MODULE,
                ridge_gap=EW_RIDGE_GAP_M, valley_gap=EW_VALLEY_GAP_M, side_gap=EW_SIDE_GAP_M,
-               shift_step=EW_SHIFT_STEP_M):
+               shift_step=EW_SHIFT_STEP_M, edge_tolerance=EDGE_TOLERANCE_M, seeds=None, seed_gap=SEED_GAP_M):
     """East-West layout: back-to-back pairs (pair, gap, pair, gap ...). Rule for every roof (30 Nov 2026):
     the pair ridge and each panel's long side run PARALLEL to the building's long axis (the longest edge of the
     footprint's minimum rotated rectangle), and the two halves of a pair face perpendicular to it: the first half
@@ -240,16 +265,40 @@ def lay_out_ew(usable, footprint, tilt_deg=EW_TILT_DEG, azimuth_deg=None, module
     side by side in a row.
     Works in the roof's own frame (long axis along u, the first half facing -v), then rotates back to map
     coordinates. In that frame the grid is fitted to the usable area: every offset along and across the rows
-    (steps of shift_step); the fit with the most whole pairs wins (then the most panels).
-    Returns a Layout with kind 'ew' and each panel's real azimuth (used by the yield model)."""
+    (steps of shift_step); the fit with the most whole pairs wins (then the most panels). A panel edge may cross
+    the usable boundary by edge_tolerance (with_tolerance; half a LiDAR cell).
+    seeds: rectangles of panels already installed on this roof (step 02 existing_panels), in map coordinates.
+    Real panels prove the space fits, so each seed is filled FIRST with its own grid (fitted to that rectangle
+    only), and the rest of the usable area is then filled with one grid, keeping seed_gap from the seed panels.
+    General rule for any roof with detected panels; no counts are given, only the rectangles.
+    Returns a Layout with kind 'ew' and each panel's real azimuth (used by the yield model).
+    Cells: each region (every seed, then the rest) gets its own block of row numbers, starting on an even row
+    and 4 rows after the previous region, so the block finder never joins panels of two different grids."""
     az = facing_azimuth(footprint) if azimuth_deg is None else azimuth_deg
-    if usable is None or usable.is_empty:
+    seeds = [s for s in (seeds or []) if s is not None and not s.is_empty]
+    if (usable is None or usable.is_empty) and not seeds:
         return Layout([], az, tilt_deg, module, [], azimuths=[], kind="ew")
     centre = footprint.centroid
     depth = module.short_m * math.cos(math.radians(tilt_deg))
     rot = az - 180.0                     # map -> roof frame: the first half's facing direction becomes -v (south)
-    local = affinity.rotate(usable, rot, origin=centre)
-    rects, cells = _fit_ew(local, depth, module.long_m, side_gap, ridge_gap, valley_gap, shift_step)
+    to_roof = lambda g: affinity.rotate(g, rot, origin=centre)
+    fit = lambda g, blocked=None: _fit_ew(to_roof(with_tolerance(g, edge_tolerance)), depth, module.long_m, side_gap,
+                                          ridge_gap, valley_gap, shift_step, blocked)
+    rects, cells, base = [], [], 0
+    for seed in seeds:
+        blocked = shapely.union_all(rects).buffer(seed_gap - 1e-6, join_style="mitre") if rects else None
+        r, c = fit(seed, blocked)
+        rects += r
+        cells += [(j + base, i) for j, i in c]
+        if c:
+            base += max(j for j, _ in c) + 4
+            base += base % 2             # keep even rows facing az
+    rest = usable
+    if rest is not None and not rest.is_empty:
+        blocked = shapely.union_all(rects).buffer(seed_gap - 1e-6, join_style="mitre") if rects else None
+        r, c = fit(rest, blocked)
+        rects += r
+        cells += [(j + base, i) for j, i in c]
     # half-rows alternate: even rows face az (towards -v in the roof frame), odd rows face az + 180;
     # the row index counts from the first possible row, so the pairs stay pairs whatever is cut out
     panels = [affinity.rotate(p, -rot, origin=centre) for p in rects]   # roof frame -> map
@@ -288,17 +337,22 @@ def orientation_table(usable, footprint, tilt_deg=TILT_DEG, module=DEFAULT_MODUL
     return sorted(rows, key=lambda r: -r["score"])
 
 
-def lay_out_oriented(usable, footprint, mode="building", tilt_deg=TILT_DEG, module=DEFAULT_MODULE, ew=None):
+def lay_out_oriented(usable, footprint, mode="building", tilt_deg=TILT_DEG, module=DEFAULT_MODULE, ew=None,
+                     edge_tolerance=EDGE_TOLERANCE_M, seeds=None):
     """mode: 'building' = rows along the building edge nearest south (the default since V1),
     'south' = rows facing due south, 'search' = the best of orientation_table(),
     'eastwest' = East-West back-to-back pairs along the building (lay_out_ew, at EW_TILT_DEG).
-    ew: keyword arguments for lay_out_ew (valley_gap, side_gap, shift_step)."""
+    ew: keyword arguments for lay_out_ew (valley_gap, side_gap, shift_step).
+    edge_tolerance: how far a panel may cross the usable boundary (every mode).
+    seeds: existing-panel rectangles filled first with their own grid (East-West only; for the south-row modes
+    they are already part of the usable area from step 02)."""
     if mode == "eastwest":
-        return lay_out_ew(usable, footprint, EW_TILT_DEG, None, module, **(ew or {}))
+        return lay_out_ew(usable, footprint, EW_TILT_DEG, None, module, **(ew or {}),
+                          edge_tolerance=edge_tolerance, seeds=seeds)
     if mode == "building":
-        return lay_out(usable, footprint, tilt_deg, None, module)
+        return lay_out(usable, footprint, tilt_deg, None, module, edge_tolerance)
     if mode == "south":
-        return lay_out(usable, footprint, tilt_deg, 180.0, module)
+        return lay_out(usable, footprint, tilt_deg, 180.0, module, edge_tolerance)
     if mode != "search":
         raise SystemExit(f"unknown orientation {mode}; choose building, south, search or eastwest")
     if usable is None or usable.is_empty:

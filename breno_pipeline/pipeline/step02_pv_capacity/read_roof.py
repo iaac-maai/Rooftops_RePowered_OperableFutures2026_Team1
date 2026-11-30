@@ -140,6 +140,19 @@ def usable_with_panels(lroof, panels, roof_state, keep_out=None, reserved=None, 
     return usable if reserved is None else usable & ~reserved
 
 
+def merge_existing(good_zone, rectangles):
+    """The usable polygon = LiDAR good zone UNION the existing-panel rectangles (lists of corner [x, y]).
+    Panels really installed there prove the space fits, even where the LiDAR reading (tilted panels look rough
+    or raised) or the 0.5 m cells cut it short. Used when the roof is treated as empty."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    parts = [Polygon(c) for c in rectangles if c and len(c) >= 4]
+    parts = [p for p in parts if p.is_valid and p.area > 0]
+    if good_zone is not None and not good_zone.is_empty:
+        parts.append(good_zone)
+    return unary_union(parts) if parts else good_zone
+
+
 def load_reserved(path, refcat, grid):
     """Cells inside the polygons of a reserved-areas GeoJSON (EPSG:25831) for this plot.
     A feature with a 'refcat' property only applies to that plot."""
@@ -198,6 +211,13 @@ def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state=
 
     summary["edge_setback_m"] = lidar_roof.EDGE_SETBACK_M if edge_setback is None else edge_setback
     summary["obstacle_clearance_m"] = lidar_roof.OBSTACLE_CLEARANCE_M if clearance is None else clearance
+    # the good zone, from the LiDAR cells' EDGES (cells_to_polygon), with no extra erosion
+    poly = grid.cells_to_polygon(usable)
+    if roof_state == "empty" and panels_fine is not None:
+        # real installed panels prove their rectangles are usable: merged with the good zone (30 Nov 2026)
+        poly = merge_existing(poly, [r["corners"] for r in summary.get("existing_panel_rectangles", [])])
+        summary["usable_lidar_only_m2"] = summary["usable_area_m2"]
+        summary["usable_area_m2"] = round(poly.area, 1) if poly is not None else 0.0
     result = {
         "building": {"refcat": record.refcat, "address": record.catastro_address,
                      "query": record.query, "year_built": record.year_built,
@@ -207,7 +227,6 @@ def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state=
         "photo_error": photo_error,
     }
     Path(f"{out}.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
-    poly = grid.cells_to_polygon(usable)
     fc = {"type": "FeatureCollection",
           "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::25831"}},
           "features": [] if poly is None else [{"type": "Feature", "geometry": mapping(poly),

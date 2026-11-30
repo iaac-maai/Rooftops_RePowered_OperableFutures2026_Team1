@@ -10,7 +10,7 @@
 | `read_roof.py` | Address → usable area, obstacles, pictures. **LiDAR only** | step2, AI model removed |
 | `layout.py` | Panel rows on the usable area, 10° tilt. Panels come from `panels.csv`: `residential_420` (420 W, 1.722 × 1.134 m, ASSUMPTION) or `cep9_540` (540 W, 2.279 × 1.134 m, from the CEP9 tender). Row direction: `--orient building` (default), `south` or `search`, see below | step3, extended |
 
-Usable area = the LiDAR "good zone": the free main-level surface, keeping pieces where at least one panel fits. **Since 30 Nov 2026 no extra setback is taken off by default** (until then: 1 m along the edge and 0.5 m around obstacles, for which no source was found). Panels can go anywhere inside the good zone, up to its edge. **A real project may need a setback** for fire access or maintenance (CTE DB-SI, local fire rules, the owner's rules). Switch it on with `--edge-setback 1 --obstacle-clearance 0.5` (any values) in `read_roof` (and in step 03 when it reads the roof itself, without `--usable`). See "General packing rules (30 Nov 2026)" below.
+Usable area = the LiDAR "good zone": the free main-level surface, keeping pieces where at least one panel fits. It is built from the 0.5 m cells' edges (`grid.cells_to_polygon`), with no extra erosion. **With the roof treated as empty, the rectangles of panels already installed are added to it** (real panels prove the space fits; `usable_lidar_only_m2` keeps the LiDAR-only figure). In step 03 a panel edge may cross this boundary by 0.25 m, half a LiDAR cell (`--edge-tolerance`, ASSUMPTION). **Since 30 Nov 2026 no extra setback is taken off by default** (until then: 1 m along the edge and 0.5 m around obstacles, for which no source was found). Panels can go anywhere inside the good zone, up to its edge. **A real project may need a setback** for fire access or maintenance (CTE DB-SI, local fire rules, the owner's rules). Switch it on with `--edge-setback 1 --obstacle-clearance 0.5` (any values) in `read_roof` (and in step 03 when it reads the roof itself, without `--usable`). See "General packing rules (30 Nov 2026)" below.
 
 ## Existing panels vs room for new ones (`existing_panels.py`, 21 and 26 Nov 2026)
 
@@ -161,6 +161,8 @@ Goal: pack panels the way real East-West flat-roof plants do, **with the same ru
 | Neat blocks: yield cut-off | 85% of p90 | **75%** | step 03 `--neat-min-share` |
 | Neat blocks: smallest block | 12 m² | **6 m²** (in practice 4 panels, the 2 x 2 minimum) | step 03 `--neat-min-area` |
 | Neat / best blocks: width | 2 panels both ways | 2 panels both ways, **an East-West pair counts as 2**, so a single column of whole pairs is kept; no single panels, no lone halves | — |
+| Panel edge across the good-zone boundary | 0 (fully inside the cells) | **0.25 m** (half a LiDAR cell, ASSUMPTION) | step 03 `--edge-tolerance` |
+| Rectangles of panels already installed | usable only where the LiDAR reads them as flat | **usable (merged into the zone) and filled first, each with its own grid**; 0.40 m kept around them (ASSUMPTION) | step 03 `--existing-panels`, `--ignore-existing-panels` |
 | Shade limit | 0.4 | **0.4, unchanged**: 0.5 and 0.6 add no neat panel on either test roof (table in the step 03 README) | step 03 `--max-shade` |
 
 **Panel loss table (STEP 1, before the change).** Institut (yellow), 540 W, East-West, neat blocks, old rules, no case settings: 67 panels. The table starts from the ideal and adds the old rules one at a time. The last column switches only that rule off, starting from 67. Script: the same functions as step 02/03, with the old values.
@@ -196,33 +198,58 @@ python -m step03_simulate_generation.shade_yield --lat 41.39920581 --lon 2.19309
 |---|---|---|---|---|---|---|
 | Real (photo / official) | 130 | 108 | 58.32 (official) | 73,750 (official) | 1,265 | 1 |
 | Old, neat | 67 | 67 | 36.18 | 45,408 | 1,255 | 0.45 |
-| **New, neat** | **138** | **131** | 74.52 | 93,227 | 1,251 | **0.42** |
+| **New, neat** (with edge tolerance and real rectangles first) | **162** | **152** | 87.48 | 109,433 | 1,251 | **0.50** |
+| New, neat, before edge tolerance and real rectangles (3b5f299) | 138 | 131 | 74.52 | 93,227 | 1,251 | 0.42 |
 | New, neat, before the long-axis fix (rows turned to the short axis, d31b522) | 136 | 128 | 73.44 | 92,215 | 1,256 | 0.50 |
 | Old, fill the roof | 108 | 100 | 58.32 | 73,727 | 1,264 | 0.44 |
-| New, fill the roof | 168 | 159 | 90.72 | 112,535 | 1,240 | 0.39 |
+| New, fill the roof | 209 | 199 | 112.86 | 139,837 | 1,239 | 0.40 |
 
 "Without the yellow strip" subtracts the panels whose centre lies within 1 m of rectangle 3.
 
 Per block (panels whose centre is within 1 m of the real rectangle; IoU of those panels with that rectangle):
 
-| Block (photo) | Photo | Our traced rectangle holds | Old neat | New neat | New, before the long-axis fix |
+| Block (photo) | Photo | Our traced rectangle holds | Old neat | New neat | New, before edge tolerance and real rectangles | New, before the long-axis fix |
+|---|---|---|---|---|---|---|
+| Pink, big bottom-right (rect 1) | 70 (7 × 10) | 60 (6 × 10) | 50 (0.68) | 62 (0.79) | 65 (0.64) | 60 (0.75) |
+| Green, centre (rect 2) | 28 (7 × 4) | 20 (5 × 4) | 8 (0.25) | 20 (0.78) | 18 (0.51) | 18 (0.59) |
+| Yellow, left strip (rect 3) | 22 (2 × 10 + 2) | 10 (1 × 10) | 0 | 10 (0.72) | 7 (0.07) | 8 (0.54) |
+| Blue, top strip (rect 5) | 10 (5 × 2) | 5 (5 × 1) | 0 | 9 (0.54) | 8 (0.72) | 6 (0.66) |
+| Elsewhere (no real panels there) | 0 | — | 9 | **61** | 40 | 44 |
+
+**Real vs ours on each real rectangle (30 Nov 2026, after the edge tolerance and real-rectangles-first rules).** Here a panel counts only when it lies fully on the rectangle (plus the 0.25 m tolerance). Real: the step 02 trace, panels per row × half-rows. Ours: half-rows / panels.
+
+| Rectangle | Real | 540 W neat, before | 540 W neat, after | 420 W neat, before | 420 W neat, after |
 |---|---|---|---|---|---|
-| Pink, big bottom-right (rect 1) | 70 (7 × 10) | 60 (6 × 10) | 50 (0.68) | 65 (0.64) | 60 (0.75) |
-| Green, centre (rect 2) | 28 (7 × 4) | 20 (5 × 4) | 8 (0.25) | 18 (0.59) | 18 (0.51) |
-| Yellow, left strip (rect 3) | 22 (2 × 10 + 2) | 10 (1 × 10) | 0 | 7 (0.07) | 8 (0.54) |
-| Blue, top strip (rect 5) | 10 (5 × 2) | 5 (5 × 1) | 0 | 8 (0.72) | 6 (0.66) |
-| Elsewhere (no real panels there) | 0 | — | 9 | **40** | 44 |
+| 1 (big SE block) | 6 × 10 = 60 | 9 / 45 | **10 / 60** | 9 / 63 | 10 / 80 |
+| 2 (centre) | 5 × 4 = 20 | 4 / 11 | **4 / 20** | 3 / 14 | 4 / 24 |
+| 3 (NW strip) | 1 × 10 = 10 | 0 / 0 | **10 / 10** | 9 / 9 | 10 / 10 |
+| 5 (top strip, 1.8 m deep) | 5 × 1 = 5 | 1 / 3 | **2 / 6** | 0 / 0 | 2 / 10 |
+| Whole roof | 108 official, about 130 on the photo | 138 panels, 74.52 kWp, 93,227 kWh | **162 panels, 87.48 kWp, 109,433 kWh** | 197, 82.74 kWp, 103,890 kWh | 220, 92.40 kWp, 115,633 kWh |
+
+kWh per kWp: 1,251 before and after (540 W). "Fill the roof", 540 W: 168 → 209 panels.
+
+**Why rows were missing, and the general fixes (30 Nov 2026).** Diagnosis on rectangles 1 and 3, in the roof's own frame:
+- Rectangle 1 is 13.93 m along the rows × 12.79 m across. 6 panels of 540 W need 6 × 2.279 + 5 × 0.02 = 13.77 m along. 5 pairs need 5 × 2.234 + 4 × 0.40 = 12.77 m across. So the real block has only 0.15 m and 0.02 m to spare. Rectangle 3 is 2.28 m along (exactly one 540 W panel) × 12.78 m across.
+- The good zone covers both almost fully (0.2 and 0.1 m² missing), and it is already built from the LiDAR cells' edges, not their centres. So **neither edge loss nor erosion was the cause**. The pair gap, shade and yield weren't either: the panels were also missing in "fill the roof".
+- **Cause 1, the panel-fully-inside check against 0.5 m cells.** A rectangle turned 38.5° to the raster has a staircase edge, so a block packed as tight as the real one doesn't fit. Laid only on the exact trace: 54 of 60 and 0 of 10. With a 0.25 m tolerance: 60 and 10.
+- **Cause 2, the grid origin.** One grid for the whole roof is offset from the real blocks: on rectangle 3 it placed 0 panels of 540 W.
+
+Fixes, the same for every roof:
+- A panel edge may cross the good-zone boundary by up to **0.25 m**, half a LiDAR cell (ASSUMPTION: LiDAR resolution tolerance). `--edge-tolerance`, in East-West and south rows.
+- **The rectangles of panels already installed count as usable.** In step 02 (roof treated as empty) they are merged with the good zone (`usable_lidar_only_m2` keeps the LiDAR-only figure). In step 03 (East-West) each rectangle is filled first with its own grid, then the rest of the roof with one grid. A 0.40 m gap (`SEED_GAP_M`, ASSUMPTION: the pair walkway) is kept from the seeded panels. They are found next to `--usable` (`<out>_existing_panels.geojson`, only when step 02 treated the roof as empty); `--existing-panels` and `--ignore-existing-panels` change that. No counts are given: only the rectangles.
+- The 5 cm grid-offset search stays.
 
 What it shows:
-- **The total now lands near the photo** (138 against 130; 131 against 108 without yellow). But **this is partly a coincidence.** Inside the real blocks the new rules place 98 panels (photo 130). Another 40 go on parts of the roof the real plant leaves empty: the long corridor north of the skylights, the raised north-west end, the strip north-east of block 1. Our rules have no reason to leave those empty: no shade, yield or size rule removes them. The real plant probably keeps them free for access or by choice, and we have no general rule for that.
+- **Every real rectangle now holds at least its real count** (60, 20, 10 and 6 against 60, 20, 10 and 5).
+- **But the total is now above both real figures** (162 against about 130 on the photo and 108 official; 152 against 108 without yellow). 101 panels sit on or next to the real blocks. **61 go on parts of the roof the real plant leaves empty:** the long corridor north of the skylights, the raised north-west end, the strip north-east of block 1. The tolerance also lets more panels in there. Our rules have no reason to leave those areas empty: no shade, yield or size rule removes them. The real plant probably keeps them free for access or by choice, and we have no general rule for that yet.
 - **Every block is short of the photo. The first reason is our traced rectangles, not a layout rule.** With the tender's 2.279 m panel along the row, the traced pink block (13.92 m) holds 6 per row, not 7 (7 need 16.0 m). The green trace holds 20, not 28. The yellow trace is one panel wide (2.28 m), not two. The blue trace is 1.8 m deep, less than one pair (2.234 m). So either the photo blocks are larger than our traces, or the real panel lies another way than the tender size suggests. This needs the photo, and no rule was changed for it.
-- **Which rule is responsible where the layout is short even of the trace:** green 18 against 20 and yellow 7 against 10 are most likely the grid fit. One grid serves the whole roof, and its offset is set by all the blocks together, not by each one. Shade, yield cut-off and block size remove nothing there (loss table above). Not changed: a per-block grid would be a new general rule, to discuss first.
+- **Where the layout used to be short even of the trace** (green 18 of 20, yellow 7 of 10), the cause was the whole-roof grid and the cell staircase. Fixed by the two rules above.
 - **Direction fixed (30 Nov 2026, after Breno's check of the picture).** The first version also tried rows along the short axis and kept it on the Institut (1 more whole pair), so its halves faced 128.5° and 308.5°: wrong. Now the rule for every roof: the ridge and each panel's long side run parallel to the long axis, so the halves face 218.5° and 38.5°, like the real plant. Neat: 136 → 138 panels, 1,256 → 1,251 kWh per kWp. The IoU went down (0.50 → 0.42), because the one grid for the whole roof is now offset from the real big block: its rows start about a pair north-west of the real ones (`institut_new_check.png`). A160 is unchanged (it already ran along its long axis).
 - **Yield per kWp stays right:** 1,251-1,256 kWh per kWp, against the real 1,265.
 
-**A160** (roof treated as empty; the real roof has PV of unknown size): old neat **188 panels** (101.52 kWp, 131,271 kWh, 1,293 kWh per kWp) → new neat **276 panels** (149.04 kWp, 187,597 kWh, 1,259 kWh per kWp). Fill the roof: 330 → 357. Usable area 1,248.5 → 1,324.2 m². The new run kept the building axis (halves 135.9° / 315.9°). In `a160_new_check.png` the panels on the west side seem to spill past the roof edge. That is the building leaning in the orthophoto (7 floors), not panels off the roof: the layout follows the LiDAR outline.
+**A160** (roof treated as empty; the real roof has PV of unknown size): old neat **188 panels** (101.52 kWp, 131,271 kWh, 1,293 kWh per kWp) → new neat **276 panels** (149.04 kWp, 187,597 kWh, 1,259 kWh per kWp). Fill the roof: 330 → 357. Usable area 1,248.5 → 1,324.2 m². **After the edge tolerance and real rectangles first:** neat **291 panels** (157.14 kWp, 199,546 kWh, 1,270 kWh per kWp), fill the roof 372. Step 02 finds rectangles worth about 408 panels of existing PV on A160 (not checked by eye), and they now add to the usable area: 1,324.2 → 1,392.7 m². The new run kept the building axis (halves 135.9° / 315.9°). In `a160_new_check.png` the panels on the west side seem to spill past the roof edge. That is the building leaning in the orthophoto (7 floors), not panels off the roof: the layout follows the LiDAR outline.
 
-Not rerun: the ROI (step 08) and the website. We wait for CEP9's answer on 108 or 130 panels.
+Not rerun: the ROI (step 08). We wait for CEP9's answer on 108 or 130 panels. The website's roof section shows the latest Institut run.
 
 The yield model uses each half's own azimuth. In step 03's neat and best blocks, each half is judged against the best panels facing the same way, so the half that faces away from the sun is not called "weak" by design. With `--one-deep-rows 4`, a single row of at least 4 panels also counts as a block (ASSUMPTION: the real strips 3 and 5 are one row deep); in East-West a pair is already 2 rows deep.
 

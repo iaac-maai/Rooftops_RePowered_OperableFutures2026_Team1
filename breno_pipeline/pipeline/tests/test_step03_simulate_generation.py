@@ -83,7 +83,7 @@ def test_layout_faces_closest_to_south_and_spaces_rows():
     assert facing_azimuth(eixample) == pytest.approx(180, abs=1)
     turned = affinity.rotate(eixample, 45)   # Eixample grid: 45 degrees
     assert facing_azimuth(turned) % 90 == pytest.approx(45, abs=1)
-    lay = lay_out(box(0, 0, 10, 10), eixample)
+    lay = lay_out(box(0, 0, 10, 10), eixample, edge_tolerance=0)   # strictly inside (the tolerance is tested elsewhere)
     assert 5 * 6 <= lay.count <= 6 * 7   # 5 panels a row, rows every ~1.53 m
     assert row_pitch() == pytest.approx(1.53, abs=0.02)
     assert lay.kwp == pytest.approx(lay.count * PANEL_WP / 1000)
