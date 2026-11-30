@@ -138,13 +138,20 @@
         <div class="card" id="how-card">
           <div class="card-head"><h3>How this layout was made</h3><span class="chip" data-kind="assumption">assumption · block rules</span></div>
           <ol class="note steps-list">
-            <li><b>Fit.</b> Panel rows are laid on the usable roof, as many as fit.</li>
+            <li><b>Fit.</b> East-West back-to-back pairs (10°) are laid anywhere on the LiDAR good zone, with no extra setback: no gap inside a pair, 0.40 m after every pair, 0.02 m between panels side by side. The grid is shifted in 5 cm steps, on both building axes, and the fit with the most whole pairs is kept.</li>
             <li><b>Shade.</b> Panels that lose more than 40% of their sun to shade are dropped.</li>
-            <li><b>Cut-off.</b> The neat layout drops panels below 85% of the roof's best panel (<i>weak</i>).</li>
-            <li><b>Blocks.</b> Of the rest, only big enough rectangles are kept: at least 12 m² of panels, at least 2 panels wide both ways, whichever way they run. Good panels outside such a block are dropped (<i>loose</i>).</li>
+            <li><b>Cut-off.</b> The neat layout drops panels below 75% of the best panels facing the same way (<i>weak</i>).</li>
+            <li><b>Blocks.</b> Of the rest, only big enough rectangles are kept: at least 6 m² of panels (in practice 4 panels), at least 2 panels wide both ways, whichever way they run. A back-to-back pair counts as 2, so a column of pairs one panel long is kept; single panels never are. Good panels outside such a block are dropped (<i>loose</i>).</li>
           </ol>
           <div id="funnel"></div>
           <div class="legend" id="funnel-legend"></div>
+        </div>
+        <div class="card" id="rules-card" hidden>
+          <div class="card-head"><h3>What changed in the layout rules</h3><span class="chip" data-kind="assumption" id="rules-chip">assumption · general rules</span></div>
+          <p class="note" id="rules-lede"></p>
+          <div class="table-wrap"><table id="rules-table"></table></div>
+          <div class="table-wrap"><table id="rules-runs"></table></div>
+          <p class="small" id="rules-note"></p>
         </div>
         <div class="card" id="compare-card" hidden>
           <div class="card-head"><h3>Another tool's panel plan, for comparison</h3></div>

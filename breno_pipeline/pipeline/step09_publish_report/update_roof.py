@@ -65,8 +65,40 @@ def refresh_actual_blocks(actual_json, existing_geojson, roof="yellow", roof_nam
     return len(a["blocks"])
 
 
+def rule_change(runs, panel_wp=540, option="neat"):
+    """The 'what changed in the layout rules' block for the website (30 Nov 2026 rule change).
+    runs: list of (label, step 03 yield file); each row is that run's layout of panel_wp and option.
+    The 'new' column comes from the code's current defaults, so it cannot drift from what the pipeline does;
+    the 'old' column is the history (the values until 30 Nov 2026, commit 67b0f59)."""
+    from step02_pv_capacity import layout as lo, lidar_roof as lr
+    from step03_simulate_generation import options as op
+    from step03_simulate_generation.shade_yield import MAX_SHADE_LOSS
+    neat = next(o for o in op.OPTIONS if o["id"] == "neat")
+    m = lambda x: f"{x:g} m"
+    rules = [
+        ["Edge setback (from the roof edge)", "1 m", m(lr.EDGE_SETBACK_M) + " (optional, e.g. for a fire-access rule)"],
+        ["Clearance around obstacles", "0.5 m", m(lr.OBSTACLE_CLEARANCE_M) + " (optional)"],
+        ["East-West: gap inside a pair / after a pair", "0 / 0.4 m", f"{lo.EW_RIDGE_GAP_M:g} / {lo.EW_VALLEY_GAP_M:g} m"],
+        ["East-West: gap between panels side by side", "0.05 m", m(lo.EW_SIDE_GAP_M)],
+        ["East-West: grid fitted to the roof", "offsets every 0.25 m, building axis",
+         f"offsets every {lo.EW_SHIFT_STEP_M:g} m, both building axes, most whole pairs"],
+        ["Neat blocks: panel at least ... of the roof's best", "85%", f"{neat['min_share']:.0%}"],
+        ["Neat blocks: smallest block", "12 m²", f"{neat['min_area_m2']:g} m²"],
+        ["Neat blocks: a column of back-to-back pairs (one panel long)", "dropped (1 panel wide)", "kept (a pair counts as 2)"],
+        ["Shade limit", "40%", f"{MAX_SHADE_LOSS:.0%} (0.5 and 0.6 tested: no extra neat panel)"],
+    ]
+    rows = []
+    for label, path in runs:
+        y = json.loads(Path(path).read_text(encoding="utf-8"))
+        v = next(v for v in y["variants"] if v["panel_wp"] == panel_wp and v["option"] == option)
+        rows.append({"label": label, "panels": v["panels"], "kwp": v["kwp"], "yearly_kwh": v["yearly_kwh"],
+                     "kwh_per_kwp": v["kwh_per_kwp"], "usable_m2": y.get("usable_area_m2"),
+                     "file": Path(path).as_posix()})
+    return {"date": "30 Nov 2026", "rules": rules, "runs": rows, "panel_wp": panel_wp, "option": option}
+
+
 def update_roof(yield_json, actual_json=None, below_note="", out="../website/data/site_data.json", chosen="actual", label=None,
-                footprints=None, usable=(), reserved=None):
+                footprints=None, usable=(), reserved=None, rule_runs=None, rule_note=""):
     ry = json.loads(Path(yield_json).read_text(encoding="utf-8"))
     data = json.loads(Path(out).read_text(encoding="utf-8"))
     variants = layout_variants(ry)
@@ -87,6 +119,8 @@ def update_roof(yield_json, actual_json=None, below_note="", out="../website/dat
         "usable_areas": [r for u in usable for r in _rings(u, tol=0.3)],
         "reserved_areas": _rings(reserved) if reserved else [],
     })
+    if rule_runs:
+        data["roof"]["rule_change"] = {**rule_change(rule_runs), "note": rule_note}
     Path(out).write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     print(f"roof section of {out}: " + "; ".join(f"{v['name']} {v['panel_wp']} W: {v['panels']} panels" for v in variants))
 
@@ -106,6 +140,10 @@ def main():
     ap.add_argument("--roof-json", help="step 02 <out>.json, to update the --actual file's 'detected' figures")
     ap.add_argument("--obstacles", help="step 02 <out>_obstacles.geojson (hand-checked skylights etc.), copied into the "
                                         "--actual file with --refresh-blocks")
+    ap.add_argument("--rule-run", action="append", default=[],
+                    help="LABEL=step 03 yield file, repeat: rows of the 'what changed in the layout rules' card (540 W neat)")
+    ap.add_argument("--rule-note", default="", help="sentence under that card")
+    ap.add_argument("--chosen", default="actual", help="tab shown first: actual, max, neat or best (with the main panel)")
     ap.add_argument("--out", default="../website/data/site_data.json")
     a = ap.parse_args()
     if a.refresh_blocks:
@@ -113,8 +151,11 @@ def main():
             ap.error("--refresh-blocks needs --actual")
         n = refresh_actual_blocks(a.actual, a.refresh_blocks, a.roof, roof_json=a.roof_json, obstacles_geojson=a.obstacles)
         print(f"{a.actual}: {n} blocks from {a.refresh_blocks}")
-    update_roof(a.yield_json, a.actual, a.below_note, a.out, label=a.label,
-                footprints=a.footprints, usable=a.usable, reserved=a.reserved)
+    runs = [tuple(r.split("=", 1)) for r in a.rule_run]
+    if any(len(r) != 2 for r in runs):
+        ap.error("--rule-run must look like LABEL=data\\pv\\run_yield.json")
+    update_roof(a.yield_json, a.actual, a.below_note, a.out, chosen=a.chosen, label=a.label,
+                footprints=a.footprints, usable=a.usable, reserved=a.reserved, rule_runs=runs, rule_note=a.rule_note)
 
 
 if __name__ == "__main__":
