@@ -447,8 +447,8 @@
         r.addEventListener("pointermove", show); r.addEventListener("focus", (e) => show({ clientX: e.target.getBoundingClientRect().x, clientY: e.target.getBoundingClientRect().y }));
         r.addEventListener("pointerleave", hideTip); r.addEventListener("blur", hideTip);
       });
-      $("panels-key").textContent = v.actual ? "outlined = real panel blocks" : (actualV && actualV.traced ? "pink rectangles = real panels (step 02); " : "") +
-        (actualV && actualV.obstacles && actualV.obstacles.length ? "blue dashed = skylights; " : "") + "darker = produces more; grey = left out; cream = usable roof";
+      $("panels-key").textContent = v.actual ? "outlined = real panel blocks" : (actualV && actualV.traced ? "pink outlines = the real panel blocks (photo count); " : "") +
+        (actualV && actualV.obstacles && actualV.obstacles.length ? "blue dashed = skylights; " : "") + "darker = produces more; cream = usable roof; only placed panels are drawn";
       $("how-card").hidden = !!v.actual;
       if (v.actual) { drawActual(v); return; }
       // panel drawing: same frame for every layout, same colours for every layout of one panel model
@@ -508,7 +508,7 @@
     function ruleChange(rc, act) {
       if (!rc) return;
       $("rules-card").hidden = false;
-      $("rules-lede").textContent = `On ${rc.date} the layout rules changed for every roof, not for one site: panels may now go anywhere on the LiDAR good zone, East-West pairs are packed tighter and fitted to the roof, and neat blocks are more generous. The real CEP9 plant was used only afterwards, as a blind check.`;
+      $("rules-lede").textContent = `On ${rc.date} the layout rules changed for every roof, not for one site: panels are now placed block-first (tidy rectangles of whole East-West pairs on one shared grid, from the LiDAR alone), for every option and panel size. The neat-block sizes and walkway were tuned on this roof against the real plant; A160 is the independent test.`;
       const t = $("rules-table");
       t.replaceChildren();
       const hr = el("tr", {}, el("thead", {}, t));

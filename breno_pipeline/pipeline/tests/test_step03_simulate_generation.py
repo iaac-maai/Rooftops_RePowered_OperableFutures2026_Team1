@@ -124,14 +124,33 @@ def test_full_run_writes_outputs_and_shade_costs_energy(offline):
 
 def test_heavily_shaded_panels_are_left_out(offline):
     out = str(offline / "roof")
+    # legacy placement: per panel
     every = shade_yield.shade_yield(str(offline), "test", weather_path=str(offline / "tmy.json"),
-                                    out=out, max_shade_loss=None)["yield"]
+                                    out=out, max_shade_loss=None, placement="legacy")["yield"]
     kept = shade_yield.shade_yield(str(offline), "test", weather_path=str(offline / "tmy.json"),
-                                   out=out, max_shade_loss=0.4)
+                                   out=out, max_shade_loss=0.4, placement="legacy")
     y = kept["yield"]
     assert y["panels_left_out"] > 0 and y["panels"] + y["panels_left_out"] == every["panels"]
     assert all(p["shade_loss"] <= 0.4 for p in kept["panels"])
     assert y["kwh_per_kwp"] > every["kwh_per_kwp"]
+
+
+def test_heavily_shaded_blocks_are_left_out(offline):
+    # block placement (default): the shade limit is judged per block, on the block's mean shade loss. Without a
+    # limit this scene is one block of 110 panels losing 37.6% on average (the tower's shadow: up to 69% on some
+    # panels), so a 0.4 limit keeps it whole; a 0.3 limit trims the shaded end off.
+    out = str(offline / "roof")
+    every = shade_yield.shade_yield(str(offline), "test", weather_path=str(offline / "tmy.json"),
+                                    out=out, max_shade_loss=None)["yield"]
+    kept = shade_yield.shade_yield(str(offline), "test", weather_path=str(offline / "tmy.json"),
+                                   out=out, max_shade_loss=0.3)
+    y = kept["yield"]
+    assert y["panels"] < every["panels"] and y["kwh_per_kwp"] > every["kwh_per_kwp"]
+    v = next(v for v in kept["variants"] if v["option"] == "max")
+    loss = {}
+    for p, s in zip(v["panel_list"], [q["shade_loss"] for q in kept["panels"]]):
+        loss.setdefault(p["block"], []).append(s)
+    assert all(np.mean(x) <= 0.3 + 0.05 for x in loss.values())   # field estimate vs exact: within 5 points
 
 
 def test_open_roof_yield_is_plausible(tmp_path, monkeypatch):

@@ -8,7 +8,7 @@
   },
   "roof": {
     "method": "lidar + photo (existing panels)",
-    "usable_area_m2": 1392.7,
+    "usable_area_m2": 1324.2,
     "free_area_m2": 1343.0,
     "obstacle_area_m2": 247.2,
     "existing_panels_m2": 1220.9,
@@ -144,8 +144,7 @@
     "usable_new_only_m2": 169.8,
     "roof_state": "empty",
     "edge_setback_m": 0.0,
-    "obstacle_clearance_m": 0.0,
-    "usable_lidar_only_m2": 1324.2
+    "obstacle_clearance_m": 0.0
   },
   "lidar": {
     "roof_area_m2": 1719.5,

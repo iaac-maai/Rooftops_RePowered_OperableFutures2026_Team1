@@ -180,3 +180,50 @@ def all_options(cells, yearly_kwh, panel_m2=DEFAULT_PANEL_M2, one_deep_min=None,
     e.g. from make_options). one_deep_min: also accept single rows of at least this many panels as blocks
     (None = off). azimuths: per-panel azimuths of an East-West layout (judged per direction; pair columns kept)."""
     return {o["id"]: classify(cells, yearly_kwh, o, panel_m2, one_deep_min, azimuths) for o in (options or OPTIONS)}
+
+
+# ---- block-first placement (30 Nov 2026): the three client options as block rules -------------------------
+# Every option places whole East-West pairs (or whole south rows) in rectangles on one shared grid
+# (step02_pv_capacity/blocks.py). Only the strictness changes. All rules are in metres / m2 of panel surface, so
+# they mean the same with 420 W (1.72 m) and 540 W (2.28 m) panels. NEAT_BLOCKS was TUNED ON CEP9 (grid search of
+# step03_simulate_generation/calibrate_blocks.py against the real plant; step 03 README); FILL and BEST follow from
+# it. Everything here is an ASSUMPTION; A160 is the independent test.
+from step02_pv_capacity.blocks import BlockRules  # noqa: E402
+
+FILL_RULES = BlockRules(max_shade=0.4)            # smallest blocks (1 pair / 2 panels), no yield cut
+# NEAT_RULES: set #2 of the CEP9 grid search (data/pv/calibration/cep9_top5.json, 30 Nov 2026). TUNED ON CEP9:
+# min_area_m2 31.0 (= 12 panels of 540 W), min_length_m 4.5 (= 2 panels of 540 W), walkway_m 0.6. NOT tuned (no
+# effect on CEP9 in the search): min_depth_m 0, access_path_m 0, min_share 0.75 (70-85% gave the same blocks).
+NEAT_RULES = BlockRules(min_area_m2=31.0, min_depth_m=0.0, min_length_m=4.5, walkway_m=0.6, access_path_m=0.0,
+                        min_share=0.75, max_shade=0.4)
+BEST_SHARE = 0.93                                 # best blocks: the neat rules with this stricter block yield cut
+
+
+def block_rule_text(r):
+    parts = []
+    if r.min_area_m2:
+        parts.append(f"at least {r.min_area_m2:g} m² of panels")
+    if r.min_depth_m:
+        parts.append(f"at least {r.min_depth_m:g} m deep")
+    if r.min_length_m:
+        parts.append(f"at least {r.min_length_m:g} m long")
+    if r.walkway_m:
+        parts.append(f"{r.walkway_m:g} m walkway around skylights and plant rooms")
+    if r.access_path_m:
+        parts.append(f"{r.access_path_m:g} m access path around every block")
+    parts.append(f"block yield at least {r.min_share:.0%} of the roof's best" if r.min_share is not None
+                 else "no yield cut")
+    if r.max_shade is not None:
+        parts.append(f"block shade loss at most {r.max_shade:.0%}")
+    return "rectangles of whole East-West pairs or whole rows on one shared grid, never single panels; " + ", ".join(parts)
+
+
+def make_block_options(neat=None, best_share=None):
+    """[{id, name, rules, rule}] for fill / neat / best. neat: BlockRules replacing NEAT_RULES (e.g. from the CLI)."""
+    import dataclasses
+    n = neat or NEAT_RULES
+    b = dataclasses.replace(n, min_share=BEST_SHARE if best_share is None else best_share)
+    out = []
+    for oid, name, r in (("max", "Fill the roof", FILL_RULES), ("neat", "Neat blocks", n), ("best", "Best blocks", b)):
+        out.append({"id": oid, "name": name, "rules": r, "rule": block_rule_text(r)})
+    return out

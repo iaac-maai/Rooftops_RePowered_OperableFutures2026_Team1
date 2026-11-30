@@ -8,120 +8,152 @@
   "source": "CEP9 presentation",
   "source_url": "https://elpoblenou.cat/wp-content/uploads/2024/10/presentacio-CEP9_v2.pptx.pdf",
   "panel_wp_note": "58.32 kWp / 108 panels = 540 W (our calculation)",
-  "traced_by": "step 02 (existing_panels.py): panel areas on the ICGC orthophoto, checked against LiDAR and fitted as rectangles snapped to the roof edges and to whole 540 W panels, then corrected by Breno's visual check of the aerial photo: 27 Nov 2026, rectangles 4, 6 and 7 are not panels and the thin strip 5 is; 30 Nov 2026, rectangle 2 extends over the lower part of old rectangle 4 (20 panels), and the top of old 4 and old 6 and 7 are skylights (step02_pv_capacity/manual_rectangles.geojson)",
+  "traced_by": "the four real blocks redrawn on 30 Nov 2026 from Breno's count on the Google Maps photo (research/cep9/cep9-panels-counted-on-aerial.png): D 7 x 5 pairs = 70, C 7 x 2 = 28, B 5 x 1 = 10, A 2 x 5 + 1 extra pair = 22; total 130 (official 108). data/roof/cep9_real_blocks_reference.geojson; used only to compare, never by the layout",
   "blocks": [
     {
       "name": "Institut Quatre Cantons (yellow) rectangle 1",
+      "group": "Institut Quatre Cantons (yellow) rectangle 1",
       "roof": "yellow",
       "corners": [
         [
-          433155.03,
-          4583933.76
+          433147.1230668961,
+          4583922.987800496
         ],
         [
-          433144.14,
-          4583942.43
+          433155.0734950709,
+          4583932.978063943
         ],
         [
-          433136.17,
-          4583932.43
+          433142.49697354436,
+          4583942.986681994
         ],
         [
-          433147.07,
-          4583923.76
+          433134.54654536955,
+          4583932.996418547
         ],
         [
-          433155.03,
-          4583933.76
+          433147.1230668961,
+          4583922.987800496
         ]
       ],
-      "panels_estimate": 60,
-      "angle_deg": 141.5
+      "panels_estimate": 70,
+      "angle_deg": null
     },
     {
       "name": "Institut Quatre Cantons (yellow) rectangle 2",
+      "group": "Institut Quatre Cantons (yellow) rectangle 2",
       "roof": "yellow",
       "corners": [
         [
-          433132.18,
-          4583941.53
+          433129.4032225688,
+          4583937.386877708
         ],
         [
-          433123.11,
-          4583948.75
+          433132.4339464223,
+          4583941.19519206
         ],
         [
-          433120.0,
-          4583944.83
+          433119.85742489574,
+          4583951.203810113
         ],
         [
-          433129.07,
-          4583937.61
+          433116.82670104224,
+          4583947.395495759
         ],
         [
-          433132.18,
-          4583941.53
+          433129.4032225688,
+          4583937.386877708
+        ]
+      ],
+      "panels_estimate": 28,
+      "angle_deg": null
+    },
+    {
+      "name": "Institut Quatre Cantons (yellow) rectangle 3 part 1",
+      "group": "Institut Quatre Cantons (yellow) rectangle 3",
+      "roof": "yellow",
+      "corners": [
+        [
+          433108.18571458105,
+          4583955.263665853
+        ],
+        [
+          433116.13614275586,
+          4583965.253929302
+        ],
+        [
+          433119.71825658344,
+          4583962.403219824
+        ],
+        [
+          433111.7678284086,
+          4583952.412956376
+        ],
+        [
+          433108.18571458105,
+          4583955.263665853
         ]
       ],
       "panels_estimate": 20,
-      "angle_deg": 141.5,
-      "checked": "Institut rectangle 2 extended south-east over the lower part of old rectangle 4: 5 panels per row (was 4), same 4 rows and width; length snapped to whole 540 W panels (5 x 2.329 m - 0.05 m = 11.59 m) [Breno, visual check of the ICGC aerial photo, 30 Nov 2026]"
+      "angle_deg": null
     },
     {
-      "name": "Institut Quatre Cantons (yellow) rectangle 3",
+      "name": "Institut Quatre Cantons (yellow) rectangle 3 part 2",
+      "group": "Institut Quatre Cantons (yellow) rectangle 3",
       "roof": "yellow",
       "corners": [
         [
-          433119.76,
-          4583962.41
+          433116.38522178493,
+          4583965.566914346
         ],
         [
-          433117.98,
-          4583963.83
+          433117.77604419645,
+          4583967.314579001
         ],
         [
-          433110.02,
-          4583953.83
+          433119.5592764844,
+          4583965.8954512365
         ],
         [
-          433111.8,
-          4583952.41
+          433118.16845407244,
+          4583964.147786582
         ],
         [
-          433119.76,
-          4583962.41
+          433116.38522178493,
+          4583965.566914346
         ]
       ],
-      "panels_estimate": 10,
-      "angle_deg": 141.5
+      "panels_estimate": 2,
+      "angle_deg": null
     },
     {
       "name": "Institut Quatre Cantons (yellow) rectangle 4",
+      "group": "Institut Quatre Cantons (yellow) rectangle 4",
       "roof": "yellow",
       "corners": [
         [
-          433136.92,
-          4583954.79
+          433137.2220440763,
+          4583954.046637658
         ],
         [
-          433138.04,
-          4583956.19
+          433138.61286648875,
+          4583955.794302313
         ],
         [
-          433131.54,
-          4583961.36
+          433129.63410804234,
+          4583962.939756934
         ],
         [
-          433130.42,
-          4583959.95
+          433128.2432856299,
+          4583961.192092279
         ],
         [
-          433136.92,
-          4583954.79
+          433137.2220440763,
+          4583954.046637658
         ]
       ],
-      "panels_estimate": 5,
-      "angle_deg": 51.5
+      "panels_estimate": 10,
+      "angle_deg": null
     }
   ],
   "photo": {

@@ -167,7 +167,7 @@ def load_reserved(path, refcat, grid):
 
 
 def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state="empty", panel_wp=540,
-              reserved_path=None, edge_setback=None, clearance=None):
+              reserved_path=None, edge_setback=None, clearance=None, merge_existing_panels=False):
     record, fp = find_building(address, lat, lon)
     lroof = read_roof_from_tiles(fp, laz_dir, refcat=record.refcat, edge_setback=edge_setback, clearance=clearance)
     if lroof is None:
@@ -213,7 +213,8 @@ def read_roof(laz_dir, address=None, lat=None, lon=None, out="roof", roof_state=
     summary["obstacle_clearance_m"] = lidar_roof.OBSTACLE_CLEARANCE_M if clearance is None else clearance
     # the good zone, from the LiDAR cells' EDGES (cells_to_polygon), with no extra erosion
     poly = grid.cells_to_polygon(usable)
-    if roof_state == "empty" and panels_fine is not None:
+    # OFF by default (30 Nov 2026): the layout is built from the LiDAR good zone and the general rules alone
+    if merge_existing_panels and roof_state == "empty" and panels_fine is not None:
         # real installed panels prove their rectangles are usable: merged with the good zone (30 Nov 2026)
         poly = merge_existing(poly, [r["corners"] for r in summary.get("existing_panel_rectangles", [])])
         summary["usable_lidar_only_m2"] = summary["usable_area_m2"]
@@ -282,13 +283,16 @@ def main():
     ap.add_argument("--edge-setback", type=float, default=None,
                     help="metres kept free along the roof edge (default 0: panels anywhere in the LiDAR good zone). "
                          "A real project may need one for fire access (CTE DB-SI / local rules), e.g. 1")
+    ap.add_argument("--merge-existing-panels", action="store_true",
+                    help="add the detected existing-panel rectangles to the usable area (off by default: layouts and their "
+                         "scores use the LiDAR good zone alone)")
     ap.add_argument("--obstacle-clearance", type=float, default=None,
                     help="metres kept free around LiDAR obstacles (default 0), e.g. 0.5")
     args = ap.parse_args()
     if not args.address and (args.lat is None or args.lon is None):
         ap.error("give an address, or both --lat and --lon")
     result = read_roof(args.laz_dir, args.address, args.lat, args.lon, args.out, args.roof_state, args.panel_wp,
-                       args.reserved, args.edge_setback, args.obstacle_clearance)
+                       args.reserved, args.edge_setback, args.obstacle_clearance, args.merge_existing_panels)
     roof = {k: v for k, v in result["roof"].items() if k not in ("existing_panel_blocks", "existing_panel_rectangles")}
     print(json.dumps({"building": result["building"], "roof": roof, "photo_error": result["photo_error"]}, indent=2, default=str))
 

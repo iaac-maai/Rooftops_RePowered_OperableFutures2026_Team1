@@ -50,7 +50,7 @@ def profiles(times, series):
     return out
 
 
-SITE_OPTIONS = ("max", "neat")   # layouts shown on the website: fill the roof and neat blocks (best blocks stays in step 03)
+SITE_OPTIONS = ("max", "neat", "best")   # layouts shown on the website: every client option (30 Nov 2026)
 
 
 def layout_variants(y, options=SITE_OPTIONS):
@@ -90,7 +90,7 @@ def actual_variant(a, variants):
     shape = np.array(same["monthly_kwh"], float) if same else None
     return {"option": "actual", "name": "Actual", "panel_wp": a["panel_wp"], "panel": f"{a['panel_wp']} W",
             "rule": f"the real system: {a['panels']} panels of {a['panel_wp']} W [{a['source']}]",
-            "blocks": len(blocks), "panels": a["panels"], "kwp": a["kwp"], "yearly_kwh": a["yearly_kwh"],
+            "blocks": len({b.get("group", b["name"]) for b in a["blocks"]}), "panels": a["panels"], "kwp": a["kwp"], "yearly_kwh": a["yearly_kwh"],
             "kwh_per_kwp": round(a["yearly_kwh"] / a["kwp"]), "mean_shade_loss": None,
             "monthly_kwh": [round(x) for x in shape / shape.sum() * a["yearly_kwh"]] if shape is not None else None,
             "panel_list": [], "actual": True, "source": a["source"], "source_url": a.get("source_url"),

@@ -138,10 +138,10 @@
         <div class="card" id="how-card">
           <div class="card-head"><h3>How this layout was made</h3><span class="chip" data-kind="assumption">assumption · block rules</span></div>
           <ol class="note steps-list">
-            <li><b>Fit.</b> East-West back-to-back pairs (10°) are laid anywhere on the LiDAR good zone, with no extra setback: no gap inside a pair, 0.40 m after every pair, 0.02 m between panels side by side. The pair ridge and each panel's long side run along the building's long axis, so the two halves face square to it (here 218.5° and 38.5°). The grid is shifted in 5 cm steps and the fit with the most whole pairs is kept. A panel edge may cross the good zone by up to 0.25 m (half a LiDAR cell). Rectangles where panels are already installed count as usable: each is filled first with its own grid, then the rest of the roof.</li>
-            <li><b>Shade.</b> Panels that lose more than 40% of their sun to shade are dropped.</li>
-            <li><b>Cut-off.</b> The neat layout drops panels below 75% of the best panels facing the same way (<i>weak</i>).</li>
-            <li><b>Blocks.</b> Of the rest, only big enough rectangles are kept: at least 6 m² of panels (in practice 4 panels), at least 2 panels wide both ways, whichever way they run. A back-to-back pair counts as 2, so a column of pairs one panel long is kept; single panels never are. Good panels outside such a block are dropped (<i>loose</i>).</li>
+            <li><b>Grid.</b> One grid of whole East-West pairs (10°, back to back, 0.40 m after every pair, 0.02 m between panels side by side) is laid over the LiDAR good zone, lined up with the building's long axis, so the two halves face square to it (here 218.5° and 38.5°). A panel edge may cross the good zone by up to 0.25 m (half a LiDAR cell). No single panels, no lone half-rows.</li>
+            <li><b>Blocks.</b> The biggest rectangle of whole pairs that meets the option's rules is kept as a block, then the next biggest, until none is left. A block may leave the shared grid only if that gains a full row or column. Neat and best blocks keep a walkway around skylights and plant rooms and have a minimum size in m² and metres, so the rules mean the same for 420 W and 540 W panels.</li>
+            <li><b>Sunlight.</b> Judged per block, not per panel: the block's mean yield must reach the option's share of the roof's best (neat 75%, best 93%) and its mean shade loss must stay under 40%. Fill the roof has no yield cut.</li>
+            <li><b>Left out.</b> Pairs that fit the grid but are in no valid block: <i>weak</i> (their spot is below the cut-off) or <i>loose</i> (good, but the space is too small or too ragged for a block). Only the placed panels are drawn.</li>
           </ol>
           <div id="funnel"></div>
           <div class="legend" id="funnel-legend"></div>

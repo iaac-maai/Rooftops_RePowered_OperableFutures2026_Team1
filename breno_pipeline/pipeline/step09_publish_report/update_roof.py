@@ -43,12 +43,19 @@ def refresh_actual_blocks(actual_json, existing_geojson, roof="yellow", roof_nam
     given. -> the number of blocks written."""
     a = json.loads(Path(actual_json).read_text(encoding="utf-8"))
     fc = json.loads(Path(existing_geojson).read_text(encoding="utf-8"))
-    a["blocks"] = [{"name": f"{roof_name} ({roof}) rectangle {i}", "roof": roof,
-                    "corners": f["geometry"]["coordinates"][0],
-                    "panels_estimate": f["properties"].get("panels_estimate"),
-                    "angle_deg": f["properties"].get("angle_deg"),
-                    **({"checked": f["properties"]["manual"]} if f["properties"].get("manual") else {})}
-                   for i, f in enumerate(fc["features"], 1)]
+    from shapely.geometry import shape as _shape
+    a["blocks"] = []
+    for i, f in enumerate(fc["features"], 1):
+        g = _shape(f["geometry"])
+        parts = list(getattr(g, "geoms", [g]))       # a block with a separate extra pair is a MultiPolygon
+        n = f["properties"].get("panels_estimate", f["properties"].get("panels"))
+        for k, part in enumerate(parts):
+            share = round(n * part.area / g.area) if n is not None else None
+            a["blocks"].append({"name": f"{roof_name} ({roof}) rectangle {i}" + (f" part {k + 1}" if len(parts) > 1 else ""),
+                                "group": f"{roof_name} ({roof}) rectangle {i}", "roof": roof,
+                                "corners": [list(c) for c in part.exterior.coords],
+                                "panels_estimate": share, "angle_deg": f["properties"].get("angle_deg"),
+                                **({"checked": f["properties"]["manual"]} if f["properties"].get("manual") else {})})
     if obstacles_geojson:
         ob = json.loads(Path(obstacles_geojson).read_text(encoding="utf-8"))["features"]
         a["obstacles"] = [{"name": f"{roof_name} ({roof}) {f['properties'].get('kind', 'obstacle')} {f['properties'].get('name', '')}".strip(),
@@ -72,24 +79,24 @@ def rule_change(runs, panel_wp=540, option="neat"):
     the 'old' column is the history (the values until 30 Nov 2026, commit 67b0f59)."""
     from step02_pv_capacity import layout as lo, lidar_roof as lr
     from step03_simulate_generation import options as op
-    from step03_simulate_generation.shade_yield import MAX_SHADE_LOSS
-    neat = next(o for o in op.OPTIONS if o["id"] == "neat")
+    n = op.NEAT_RULES
     m = lambda x: f"{x:g} m"
+    # old = the rules until 30 Nov 2026 morning (commit 67b0f59); new = the code's defaults now
     rules = [
+        ["How panels are placed", "fill the usable area, then keep good panels that form rectangles",
+         "find rectangles of whole East-West pairs on ONE shared grid, biggest first, then fill them"],
         ["Edge setback (from the roof edge)", "1 m", m(lr.EDGE_SETBACK_M) + " (optional, e.g. for a fire-access rule)"],
-        ["Clearance around obstacles", "0.5 m", m(lr.OBSTACLE_CLEARANCE_M) + " (optional)"],
+        ["Clearance around every obstacle", "0.5 m", m(lr.OBSTACLE_CLEARANCE_M) + " (optional)"],
+        ["Neat: walkway around skylights and plant rooms", "none", m(n.walkway_m) + " (tuned on CEP9)"],
         ["East-West: gap inside a pair / after a pair", "0 / 0.4 m", f"{lo.EW_RIDGE_GAP_M:g} / {lo.EW_VALLEY_GAP_M:g} m"],
         ["East-West: gap between panels side by side", "0.05 m", m(lo.EW_SIDE_GAP_M)],
-        ["East-West: grid fitted to the roof", "offsets every 0.25 m, building axis",
-         f"offsets every {lo.EW_SHIFT_STEP_M:g} m, ridge along the long axis, most whole pairs"],
-        ["A panel edge may cross the good-zone boundary by", "0 (fully inside the 0.5 m LiDAR cells)",
-         m(lo.EDGE_TOLERANCE_M) + " (half a LiDAR cell)"],
-        ["Rectangles of panels already on the roof", "usable only where the LiDAR reads them as flat",
-         "always usable, each filled first with its own grid"],
-        ["Neat blocks: panel at least ... of the roof's best", "85%", f"{neat['min_share']:.0%}"],
-        ["Neat blocks: smallest block", "12 m²", f"{neat['min_area_m2']:g} m²"],
-        ["Neat blocks: a column of back-to-back pairs (one panel long)", "dropped (1 panel wide)", "kept (a pair counts as 2)"],
-        ["Shade limit", "40%", f"{MAX_SHADE_LOSS:.0%} (0.5 and 0.6 tested: no extra neat panel)"],
+        ["A panel edge may cross the good-zone boundary by", "0", m(lo.EDGE_TOLERANCE_M) + " (half a LiDAR cell)"],
+        ["Lone half-rows and single panels", "possible", "never (whole pairs only)"],
+        ["Neat: smallest block", "12 m² of panels", f"{n.min_area_m2:g} m² of panels (tuned on CEP9)"],
+        ["Neat: shortest block along the rows", "2 panels", f"{n.min_length_m:g} m (tuned on CEP9)"],
+        ["Neat: sunlight", "each panel at least 85% of the roof's best",
+         f"block mean at least {n.min_share:.0%} of the roof's best"],
+        ["Rectangles of panels already on the roof", "not used", "not used: layouts come from the LiDAR alone"],
     ]
     rows = []
     for label, path in runs:

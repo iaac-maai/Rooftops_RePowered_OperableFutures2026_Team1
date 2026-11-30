@@ -42,7 +42,7 @@ from step02_pv_capacity.layout import (CATALOGUE, DEFAULT_MODULE, EDGE_TOLERANCE
 
 from .energy import yield_for_layout
 from .horizon import horizons, surface_model
-from .options import ONE_DEEP_MIN_PANELS, OPTIONS, all_options, make_options
+from .options import ONE_DEEP_MIN_PANELS, OPTIONS, all_options, make_block_options, make_options
 from .weather import DEFAULT_PATH, load_tmy
 
 MOUNT_HEIGHT_M = 0.4   # panel centre above the roof surface
@@ -122,6 +122,43 @@ def analyse(lroof, footprint, laz_dir, weather, lat, lon, usable=None, max_shade
                                                           max_shade_loss, max_panels, per_panel=True)
     dropped = [p for p, k in zip(layout.panels, keep) if not k]
     return layout.subset(keep), kwh[keep], loss[keep], hourly, dropped, per_panel[keep]
+
+
+def block_variants(lroof, fp, usable, weather, lat, lon, module, surface, orient, block_options, fields,
+                   ew=None, edge_tolerance=EDGE_TOLERANCE_M, target_kwp=None):
+    """Block-first placement (step02_pv_capacity/blocks.py) for every client option, for one panel model.
+    orient 'eastwest' -> whole back-to-back pairs; anything else -> whole south rows (building axis, or due south
+    with 'south'). fields: a dict cache of sunlight fields (yield_field), shared across panel models.
+    Returns [(option, layout, yearly kWh per panel, shade loss per panel, hourly kWh, funnel)]."""
+    from step02_pv_capacity import blocks as bk
+    from step02_pv_capacity.layout import EW_TILT_DEG, TILT_DEG, facing_azimuth
+    from . import yield_field
+    kind = "ew" if orient == "eastwest" else "south"
+    tilt = EW_TILT_DEG if kind == "ew" else TILT_DEG
+    az = 180.0 if orient == "south" else facing_azimuth(fp)
+    key = (kind, tilt, round(az, 2))
+    if key not in fields:
+        azs = [az, (az + 180.0) % 360] if kind == "ew" else [az]
+        fields[key] = yield_field.build(lroof, usable, surface, weather, lat, lon, tilt, azs,
+                                        heights=lambda xy: panel_heights(lroof, xy))
+    ew = ew or {}
+    out = []
+    for o in block_options:
+        pl = bk.place_blocks(usable, fp, module, kind, o["rules"], tilt, az,
+                             pair_gap=ew.get("valley_gap", bk.lo.EW_VALLEY_GAP_M), side_gap=ew.get("side_gap"),
+                             edge_tolerance=edge_tolerance, values=fields[key], target_kwp=target_kwp)
+        lay = bk.to_layout(pl, module, tilt)
+        if lay.count:
+            c = lay.centres()
+            hz = horizons(*surface, c[:, 0], c[:, 1], panel_heights(lroof, c))
+            kwh, loss, hourly, _, _ = yield_for_layout(lay, hz, weather, lat, lon, None, None, per_panel=True)
+        else:
+            kwh, loss, hourly = np.zeros(0), np.zeros(0), np.zeros(len(weather))
+        st = pl.stats
+        funnel = {"fit": st["candidates"], "shaded_out": 0, "after_shade": st["candidates"], "weak": st["weak"],
+                  "loose": st["loose"], "kept": lay.count}
+        out.append((o, lay, kwh, loss, hourly, funnel))
+    return out
 
 
 def variants_for(layout, kwh, per_panel, weather, one_deep_min=None, options=None):
@@ -233,13 +270,17 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
                 weather_path=DEFAULT_PATH, out="roof", max_shade_loss=MAX_SHADE_LOSS, max_panels=None,
                 panel_wp=420, layout_option="max", compare_wp=None, orient="building", panel_size=None, portrait=False,
                 one_deep_min=None, neat_min_share=None, neat_min_area_m2=None, ew=None,
-                edge_setback=None, obstacle_clearance=None, edge_tolerance=EDGE_TOLERANCE_M, existing_panels=None):
+                edge_setback=None, obstacle_clearance=None, edge_tolerance=EDGE_TOLERANCE_M, existing_panels=None,
+                placement="blocks", block_options=None, target_kwp=None):
     """Steps 3 + 4. panel_wp and layout_option pick the layout the main outputs use;
     compare_wp lists the panel wattages to work the three options out for (default: panel_wp only).
     panel_size = (length_m, width_m) replaces the catalogue size of the panel_wp module for this run
     (for example the size of the panel really installed); portrait=True puts the long side up the slope.
     neat_min_share / neat_min_area_m2 change the neat rule (options.make_options); ew = lay_out_ew settings;
-    edge_setback / obstacle_clearance apply when the roof is read here (no usable_path)."""
+    edge_setback / obstacle_clearance apply when the roof is read here (no usable_path).
+    placement 'blocks' (default since 30 Nov 2026): block-first placement for every option (options.make_block_options,
+    block_options overrides them); 'legacy': fill the zone, then keep the good panels (the earlier method).
+    target_kwp: keep the sunniest blocks first and stop at this peak power (block placement; legacy uses max_panels)."""
     options = make_options(neat_min_share, neat_min_area_m2)
     Path(out).parent.mkdir(parents=True, exist_ok=True)   # data\\pv does not exist on a fresh clone
     if layout_option not in {o["id"] for o in OPTIONS}:
@@ -268,7 +309,9 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
     weather = load_tmy(weather_path)
     usable = load_usable(usable_path) if usable_path else lroof.grid.cells_to_polygon(lroof.usable)
     # existing_panels: None = find them next to --usable; "" = do not use them
-    seeds = [] if existing_panels == "" else existing_rectangles(usable_path, existing_panels or None)
+    # seeding from existing-panel rectangles is OFF unless a file is given (30 Nov 2026): placement uses the LiDAR
+    # good zone and the general rules alone, so it can be scored fairly against a real plant
+    seeds = existing_rectangles(usable_path, existing_panels) if existing_panels else []
     surface = surface_model(fp, laz_dir)
 
     usable_fc = usable_geojson(usable)
@@ -279,7 +322,41 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
         Path(usable_file).write_text(json.dumps(usable_fc), encoding="utf-8")
 
     variants, main, orient_table = [], None, None
-    for wp in wps:
+    if placement == "blocks":
+        import dataclasses
+        from .options import block_rule_text
+        # the shade limit (--max-shade) is judged per block in every option (block mean shade loss)
+        bopts = [{**o, "rules": dataclasses.replace(o["rules"], max_shade=max_shade_loss)}
+                 for o in (block_options or make_block_options())]
+        bopts = [{**o, "rule": block_rule_text(o["rules"])} for o in bopts]
+        block_options = bopts
+        fields = {}
+        if max_panels and target_kwp is None:
+            target_kwp = max_panels * module.wp / 1000
+        for wp in wps:
+            mod = modules[wp]
+            pics = []
+            for o, lay, kwh, loss, hourly, funnel in block_variants(
+                    lroof, fp, usable, weather, record.lat, record.lon, mod,
+                    surface if surface[0] is not None else surface_model(fp, laz_dir), orient, bopts, fields, ew,
+                    edge_tolerance, target_kwp):
+                summary = summarise(lay, kwh, loss, hourly, weather)
+                hourly_file = f"{out}_hourly_{wp}_{o['id']}.csv"
+                write_hourly(hourly_file, weather.times, hourly)
+                variants.append({
+                    "panel_wp": wp, "panel": mod.label, "option": o["id"], "name": o["name"], "rule": o["rule"],
+                    "blocks": lay.n_blocks, **summary, "hourly_file": hourly_file, "funnel": funnel, "left_out": [],
+                    "block_rules": o["rules"].__dict__, "target_kwp": target_kwp,
+                    "panel_list": [{"x": round(p.centroid.x, 2), "y": round(p.centroid.y, 2),
+                                    "kwh_year": round(float(k), 1), "corners": corners(p), "block": int(b)}
+                                   for p, k, b in zip(lay.panels, kwh, lay.block_of)]})
+                pics.append((f"{o['name']} ({wp} W)", lay, kwh,
+                             f"{lay.count} panels in {lay.n_blocks} blocks, {lay.kwp:.1f} kWp, {summary['yearly_kwh']:,} kWh/yr"))
+                if wp == module.wp and o["id"] == layout_option:
+                    main = (lay, kwh, loss, hourly, [])
+            if wp == module.wp:
+                options_png(fp, usable, pics, f"{out}_options.png")
+    for wp in (wps if placement != "blocks" else []):
         mod = modules[wp]
         full, kwh, loss, _, dropped, per_panel = analyse(
             lroof, fp, laz_dir, weather, record.lat, record.lon, usable, max_shade_loss, max_panels,
@@ -326,8 +403,11 @@ def shade_yield(laz_dir, address=None, lat=None, lon=None, usable_path=None,
         "variants": variants,
         "orientation": {"mode": orient, "azimuth_deg": round(layout.azimuth_deg, 1), "tried": orient_table,
                         "layout_kind": layout.kind, "one_deep_rows": one_deep_min, "ew": ew or {},
-                        "edge_tolerance_m": edge_tolerance, "existing_panel_rectangles_seeded": len(seeds)},
-        "rules": {"neat": next(o for o in options if o["id"] == "neat"), "max_shade_loss": max_shade_loss},
+                        "edge_tolerance_m": edge_tolerance, "existing_panel_rectangles_seeded": len(seeds),
+                        "placement": placement},
+        "rules": ({o["id"]: o["rules"].__dict__ for o in (block_options or make_block_options())}
+                  if placement == "blocks" else
+                  {"neat": next(o for o in options if o["id"] == "neat"), "max_shade_loss": max_shade_loss}),
     }
     Path(f"{out}_yield.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
     write_hourly(f"{out}_hourly.csv", weather.times, hourly)
@@ -347,6 +427,19 @@ def case_layout_defaults(case):
     from step01_select_host.cases import load_case
     roofs = load_case(case)["host"]["roofs"]
     return {k: v for k, v in (roofs[0].get("layout") or {}).items() if k in ("orient", "one_deep_rows")}
+
+
+def block_options_from_args(args):
+    """The fill / neat / best block rules with the command-line overrides (None = the defaults in options.py)."""
+    import dataclasses
+    from .options import NEAT_RULES
+    over = {k: v for k, v in (("min_area_m2", args.neat_min_area), ("min_share", args.neat_min_share),
+                              ("min_depth_m", args.neat_min_depth), ("min_length_m", args.neat_min_length),
+                              ("walkway_m", args.walkway), ("access_path_m", args.access_path),
+                              ("max_shade", args.max_shade)) if v is not None}
+    if not over and args.best_min_share is None:
+        return None
+    return make_block_options(dataclasses.replace(NEAT_RULES, **over), args.best_min_share)
 
 
 def ew_settings(args):
@@ -405,10 +498,19 @@ def main():
                     help=f"metres a panel edge may cross the usable boundary (default {EDGE_TOLERANCE_M}: half a "
                          "0.5 m LiDAR cell, ASSUMPTION)")
     ap.add_argument("--existing-panels",
-                    help="step 02 <out>_existing_panels.geojson: real panel rectangles, filled first with their own grid "
-                         "(East-West). Default: the file next to --usable, when step 02 treated the roof as empty")
-    ap.add_argument("--ignore-existing-panels", action="store_true",
-                    help="do not seed the layout with the existing-panel rectangles")
+                    help="legacy placement only: step 02 <out>_existing_panels.geojson, rectangles filled first with their "
+                         "own grid. Off by default (layouts use the LiDAR good zone and the general rules alone)")
+    ap.add_argument("--ignore-existing-panels", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--placement", choices=["blocks", "legacy"], default="blocks",
+                    help="blocks (default): find tidy rectangles of whole pairs/rows on one shared grid, then fill them; "
+                         "legacy: fill the zone, then keep the good panels")
+    ap.add_argument("--target-kwp", type=float,
+                    help="keep the sunniest blocks first and stop at this peak power (e.g. 58.32), every option")
+    ap.add_argument("--neat-min-depth", type=float, help="neat blocks: minimum depth across the rows, m")
+    ap.add_argument("--neat-min-length", type=float, help="neat blocks: minimum length along the rows, m")
+    ap.add_argument("--walkway", type=float, help="neat and best: walkway kept around skylights and plant rooms, m")
+    ap.add_argument("--access-path", type=float, help="neat and best: access path kept around every block, m (0 = off)")
+    ap.add_argument("--best-min-share", type=float, help="best blocks: block yield cut (share of the roof's best)")
     ap.add_argument("--edge-setback", type=float,
                     help="without --usable: metres kept free along the roof edge (default 0; e.g. 1 for a fire-access rule)")
     ap.add_argument("--obstacle-clearance", type=float,
@@ -441,7 +543,8 @@ def main():
                          args.max_shade, args.max_panels, args.panel_wp, args.layout, compare, args.orient, size, args.portrait,
                          args.one_deep_rows, args.neat_min_share, args.neat_min_area, ew_settings(args),
                          args.edge_setback, args.obstacle_clearance, args.edge_tolerance,
-                         "" if args.ignore_existing_panels else args.existing_panels)
+                         None if args.ignore_existing_panels else args.existing_panels, args.placement,
+                         block_options_from_args(args), args.target_kwp)
     print(json.dumps({k: result.get(k) for k in ("building", "yield", "usable_area_m2")}, indent=2))
     print("\nLayout options (choose with --panel-wp and --layout):")
     for v in result["variants"]:
