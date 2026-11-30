@@ -40,7 +40,6 @@ EW_VALLEY_GAP_M = 0.40     # gap after every pair: measured on ICGC orthophoto /
 EW_SIDE_GAP_M = 0.02       # between panels side by side in an EW row: the clamp gap. EcoFasten ClickFit guide adds 3/4 in
                            # (19 mm) per gap between modules; Unirac RM5 allows 1/4-1 in (6-25 mm). Change with --ew-side-gap.
 EW_SHIFT_STEP_M = 0.05     # EW grid offsets tried every 5 cm along and across the rows (was 0.25 m, 30 Nov 2026)
-EW_TRY_CROSS_AXIS = True   # EW: also try rows along the other building axis; keep the one with the most whole pairs
 PANELS_CSV = Path(__file__).resolve().parent / "panels.csv"   # the panel catalogue: the only place panel sizes live
 DEFAULT_KEY = "residential_420"
 
@@ -231,38 +230,29 @@ def _fit_ew(local, depth, long_m, side_gap, ridge_gap, valley_gap, shift_step):
 
 def lay_out_ew(usable, footprint, tilt_deg=EW_TILT_DEG, azimuth_deg=None, module=DEFAULT_MODULE,
                ridge_gap=EW_RIDGE_GAP_M, valley_gap=EW_VALLEY_GAP_M, side_gap=EW_SIDE_GAP_M,
-               shift_step=EW_SHIFT_STEP_M, cross_axis=EW_TRY_CROSS_AXIS):
-    """East-West layout: rows along the building, in back-to-back pairs (pair, gap, pair, gap ...). In each
-    pair the first half faces azimuth_deg (default: the building's south-side direction, facing_azimuth) and
-    the second half the opposite way (azimuth + 180), so the high edges meet at the ridge. No gap is left for
-    shade (at 10 deg the halves lean against each other); a maintenance gap (valley_gap) follows every pair,
-    side_gap separates panels side by side in a row.
-    The grid is fitted to the usable area: every offset along and across the rows (steps of shift_step) and,
-    with cross_axis and no azimuth_deg given, both building axes (rows along the long edge or the short edge;
-    an East-West plant faces both ways, so either axis is a normal choice). The fit with the most whole pairs
-    wins (then the most panels; a tie keeps the building's own axis). General packing rule, no per-site setting.
-    Returns a Layout with kind 'ew' and per-panel azimuths."""
+               shift_step=EW_SHIFT_STEP_M):
+    """East-West layout: back-to-back pairs (pair, gap, pair, gap ...). Rule for every roof (30 Nov 2026):
+    the pair ridge and each panel's long side run PARALLEL to the building's long axis (the longest edge of the
+    footprint's minimum rotated rectangle), and the two halves of a pair face perpendicular to it: the first half
+    faces azimuth_deg (default: of the two directions square to the long axis, the one closer to south,
+    facing_azimuth), the second half the opposite way (azimuth + 180). No gap is left for shade (at 10 deg the
+    halves lean against each other); a maintenance gap (valley_gap) follows every pair, side_gap separates panels
+    side by side in a row.
+    Works in the roof's own frame (long axis along u, the first half facing -v), then rotates back to map
+    coordinates. In that frame the grid is fitted to the usable area: every offset along and across the rows
+    (steps of shift_step); the fit with the most whole pairs wins (then the most panels).
+    Returns a Layout with kind 'ew' and each panel's real azimuth (used by the yield model)."""
     az = facing_azimuth(footprint) if azimuth_deg is None else azimuth_deg
     if usable is None or usable.is_empty:
         return Layout([], az, tilt_deg, module, [], azimuths=[], kind="ew")
     centre = footprint.centroid
     depth = module.short_m * math.cos(math.radians(tilt_deg))
-    candidates = [az]
-    if cross_axis and azimuth_deg is None:
-        # the other building axis: of az + 90 and az - 90, the one closer to south faces "first"
-        candidates.append(min(((az + 90) % 360, (az - 90) % 360), key=lambda a: abs(((a - 180) + 180) % 360 - 180)))
-    best = None
-    for a in candidates:
-        rot = a - 180.0
-        local = affinity.rotate(usable, rot, origin=centre)
-        rects, cells = _fit_ew(local, depth, module.long_m, side_gap, ridge_gap, valley_gap, shift_step)
-        score = (whole_pairs(cells), len(cells))
-        if best is None or score > best[0]:
-            best = (score, a, rot, rects, cells)
-    _, az, rot, rects, cells = best
-    # half-rows alternate: even rows face az (towards -v in the local frame), odd rows face az + 180;
+    rot = az - 180.0                     # map -> roof frame: the first half's facing direction becomes -v (south)
+    local = affinity.rotate(usable, rot, origin=centre)
+    rects, cells = _fit_ew(local, depth, module.long_m, side_gap, ridge_gap, valley_gap, shift_step)
+    # half-rows alternate: even rows face az (towards -v in the roof frame), odd rows face az + 180;
     # the row index counts from the first possible row, so the pairs stay pairs whatever is cut out
-    panels = [affinity.rotate(p, -rot, origin=centre) for p in rects]
+    panels = [affinity.rotate(p, -rot, origin=centre) for p in rects]   # roof frame -> map
     azimuths = [az if j % 2 == 0 else (az + 180.0) % 360 for j, _ in cells]
     return Layout(panels, az, tilt_deg, module, cells, azimuths=azimuths, kind="ew")
 
@@ -302,7 +292,7 @@ def lay_out_oriented(usable, footprint, mode="building", tilt_deg=TILT_DEG, modu
     """mode: 'building' = rows along the building edge nearest south (the default since V1),
     'south' = rows facing due south, 'search' = the best of orientation_table(),
     'eastwest' = East-West back-to-back pairs along the building (lay_out_ew, at EW_TILT_DEG).
-    ew: keyword arguments for lay_out_ew (valley_gap, side_gap, shift_step, cross_axis)."""
+    ew: keyword arguments for lay_out_ew (valley_gap, side_gap, shift_step)."""
     if mode == "eastwest":
         return lay_out_ew(usable, footprint, EW_TILT_DEG, None, module, **(ew or {}))
     if mode == "building":

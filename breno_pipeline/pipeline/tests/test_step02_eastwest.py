@@ -83,21 +83,21 @@ def test_ew_pair_has_no_inner_gap_and_the_pair_gap_is_a_parameter():
     assert lo.EW_RIDGE_GAP_M == 0.0 and lo.EW_VALLEY_GAP_M == 0.40 and lo.EW_SIDE_GAP_M == 0.02
     roof = box(0, 0, 2 * MOD.long_m + 0.5, 4 * DEPTH + 0.60 + 0.01)   # 2 pairs with a 0.60 m gap, 1 cm spare
     for gap in (0.40, 0.60):
-        lay = lo.lay_out_ew(roof, roof, module=MOD, valley_gap=gap, cross_axis=False)
+        lay = lo.lay_out_ew(roof, roof, module=MOD, valley_gap=gap)
         v = np.diff(_rows_across(lay))
         assert lay.count == 8                                          # 2 per row x 4 half-rows
         assert v[0] == pytest.approx(DEPTH, abs=1e-3)                  # halves of a pair touch: no inner gap
         assert v[1] == pytest.approx(DEPTH + gap, abs=1e-3)            # the pair gap is the parameter
         assert v[2] == pytest.approx(DEPTH, abs=1e-3)
     # a 0.80 m gap no longer fits two pairs on this roof: 1 whole pair (4 panels) + a lone half-row (2) is left
-    wide = lo.lay_out_ew(roof, roof, module=MOD, valley_gap=0.80, cross_axis=False)
+    wide = lo.lay_out_ew(roof, roof, module=MOD, valley_gap=0.80)
     assert wide.count == 6 and lo.whole_pairs(wide.cells) == 2
 
 
 def test_side_gap_is_a_parameter():
     roof = box(0, 0, 4 * MOD.long_m + 3 * 0.02 + 0.01, 2 * DEPTH + 0.01)   # 4 panels at 2 cm, not at 5 cm
-    assert lo.lay_out_ew(roof, roof, module=MOD, cross_axis=False).count == 8
-    assert lo.lay_out_ew(roof, roof, module=MOD, side_gap=0.05, cross_axis=False).count == 6
+    assert lo.lay_out_ew(roof, roof, module=MOD).count == 8
+    assert lo.lay_out_ew(roof, roof, module=MOD, side_gap=0.05).count == 6
 
 
 def test_a_column_of_whole_pairs_is_kept_by_the_neat_rule():
@@ -125,7 +125,7 @@ def test_with_setback_0_a_panel_can_touch_the_good_zone_edge():
     assert not usable_mask(roof, roof.copy(), np.zeros_like(roof), res=0.5, edge_setback=1.0)[2, 2]
     # and the layout puts a panel flush against the zone's edge
     zone = box(0, 0, 3 * MOD.long_m + 2 * 0.02, 2 * DEPTH)                    # exactly 3 along x 1 pair, no spare
-    lay = lo.lay_out_ew(zone, zone, module=MOD, cross_axis=False)
+    lay = lo.lay_out_ew(zone, zone, module=MOD)
     assert lay.count == 6
     minx, miny, maxx, maxy = np.array([p.bounds for p in lay.panels]).T
     assert minx.min() == pytest.approx(0, abs=1e-6) and maxy.max() == pytest.approx(zone.bounds[3], abs=1e-6)
@@ -140,16 +140,37 @@ def test_offset_search_finds_an_extra_row_on_a_made_up_rectangle():
     w = 3 * MOD.long_m + 2 * 0.02 + 0.03
     h = 3 * 2 * DEPTH + 2 * 0.40 + 0.03
     zone = box(0, 0.13, w, 0.13 + h).union(box(6.0, 0.0, 6.5, 0.2))
-    new = lo.lay_out_ew(zone, zone, module=MOD, cross_axis=False)
-    old = lo.lay_out_ew(zone, zone, module=MOD, cross_axis=False, shift_step=0.25)
+    new = lo.lay_out_ew(zone, zone, module=MOD)
+    old = lo.lay_out_ew(zone, zone, module=MOD, shift_step=0.25)
     assert new.count == 18 and lo.whole_pairs(new.cells) == 9
     assert old.count == 15 and lo.whole_pairs(old.cells) == 6               # 2 pairs + 1 half-row per column
 
 
-def test_cross_axis_keeps_the_axis_with_more_whole_pairs():
-    # a strip 2.6 m deep and 12 m long, long edge east-west: along the building axis 1 pair x 5 panels;
-    # turned 90 deg, a 2.279 m panel spans the 2.6 m and only 1 panel per half-row fits in 12 m (4 pairs: 8 panels).
-    roof = box(0, 0, 12.0, 2.6)
-    along = lo.lay_out_ew(roof, roof, module=MOD, cross_axis=False)
-    both = lo.lay_out_ew(roof, roof, module=MOD)
-    assert along.count == 10 and both.count == 10 and both.azimuth_deg == pytest.approx(180.0)
+def test_rotated_roof_panels_run_parallel_to_its_long_edge():
+    # a 30 x 12 m rectangle roof turned 35 deg anticlockwise: its long edge points 35 deg from map east,
+    # i.e. azimuth 90 - 35 = 55 deg (and 235). The halves must face square to it: 145 and 325 deg
+    # (145 is the one closer to south), never 90/270 or the long-edge direction.
+    from shapely import affinity
+    roof = affinity.rotate(box(0, 0, 30, 12), 35, origin=(0, 0))
+    lay = lo.lay_out_ew(roof, roof, module=MOD)
+    assert lay.kind == "ew"
+    for p in lay.panels:
+        ring = np.asarray(p.exterior.coords)[:5]
+        edges = np.diff(ring, axis=0)
+        lengths = np.hypot(edges[:, 0], edges[:, 1])
+        long_edge = edges[np.argmax(lengths)]
+        angle = math.degrees(math.atan2(long_edge[1], long_edge[0])) % 180
+        assert angle == pytest.approx(35.0, abs=0.01)                       # long side parallel to the roof's long edge
+        assert lengths.max() == pytest.approx(MOD.long_m, abs=1e-6)
+    az = np.round(lay.panel_azimuths(), 3)
+    assert set(az) == {145.0, 325.0}                                       # each half faces square to the long axis
+    # hand count: 13 panels along the 30 m (13 x 2.279 + 12 x 0.02 = 29.87 m); across the 12 m, 4 pairs + 1 lone
+    # half-row (4 x 2.234 + 4 x 0.40 + 1.117 = 11.65 m) = 9 half-rows: 5 facing 145 deg, 4 facing 325 deg
+    assert lay.count == 117 and lo.whole_pairs(lay.cells) == 52
+    assert (az == 145.0).sum() == 65 and (az == 325.0).sum() == 52
+    assert lay.azimuth_deg == pytest.approx(145.0)
+    # and the yield model gets those real azimuths, not 90/270
+    weather = SimpleNamespace(dni=np.array([800.0]), dhi=np.array([100.0]), ghi=np.array([600.0]))
+    poa = plane_of_array(weather, np.array([40.0]), np.array([145.0]), np.ones((lay.count, 1)), np.ones(lay.count),
+                         lay.tilt_deg, lay.panel_azimuths())
+    assert poa[az == 145.0, 0].min() > poa[az == 325.0, 0].max()           # sun from 145 deg: that half gets more

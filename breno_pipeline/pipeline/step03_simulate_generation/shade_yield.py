@@ -333,8 +333,6 @@ def ew_settings(args):
         ew["valley_gap"] = args.ew_pair_gap
     if args.ew_side_gap is not None:
         ew["side_gap"] = args.ew_side_gap
-    if args.ew_building_axis_only:
-        ew["cross_axis"] = False
     return ew
 
 
@@ -380,8 +378,6 @@ def main():
                     help="East-West: gap after every back-to-back pair, metres (default 0.40)")
     ap.add_argument("--ew-side-gap", type=float,
                     help="East-West: gap between panels side by side in a row, metres (default 0.02, clamp gap)")
-    ap.add_argument("--ew-building-axis-only", action="store_true",
-                    help="East-West: only try rows along the building's own axis (default: also the other axis)")
     ap.add_argument("--edge-setback", type=float,
                     help="without --usable: metres kept free along the roof edge (default 0; e.g. 1 for a fire-access rule)")
     ap.add_argument("--obstacle-clearance", type=float,

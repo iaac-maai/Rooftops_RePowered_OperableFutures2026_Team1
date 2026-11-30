@@ -81,7 +81,7 @@ def rule_change(runs, panel_wp=540, option="neat"):
         ["East-West: gap inside a pair / after a pair", "0 / 0.4 m", f"{lo.EW_RIDGE_GAP_M:g} / {lo.EW_VALLEY_GAP_M:g} m"],
         ["East-West: gap between panels side by side", "0.05 m", m(lo.EW_SIDE_GAP_M)],
         ["East-West: grid fitted to the roof", "offsets every 0.25 m, building axis",
-         f"offsets every {lo.EW_SHIFT_STEP_M:g} m, both building axes, most whole pairs"],
+         f"offsets every {lo.EW_SHIFT_STEP_M:g} m, ridge along the long axis, most whole pairs"],
         ["Neat blocks: panel at least ... of the roof's best", "85%", f"{neat['min_share']:.0%}"],
         ["Neat blocks: smallest block", "12 m²", f"{neat['min_area_m2']:g} m²"],
         ["Neat blocks: a column of back-to-back pairs (one panel long)", "dropped (1 panel wide)", "kept (a pair counts as 2)"],

@@ -81,21 +81,21 @@ Changes made 15 Nov 2026 after review: a block is judged the same whichever way 
 **Changed 30 Nov 2026 (general rules, the same on every roof; see the step 02 README, "General packing rules", for the full list, the panel loss table and the blind check):**
 - Neat yield cut-off **75%** (was 85%), `--neat-min-share`; smallest neat block **6 m²** (was 12), `--neat-min-area`.
 - In East-West layouts a back-to-back pair counts as 2 panels across, so **a single column of whole pairs is a block** (a narrow strip beside a courtyard or parapet is kept). A lone half or a single panel is never a block.
-- East-West flags: `--ew-pair-gap` (default 0.40 m), `--ew-side-gap` (0.02 m), `--ew-building-axis-only`. Without `--usable`: `--edge-setback`, `--obstacle-clearance` (default 0).
+- East-West flags: `--ew-pair-gap` (default 0.40 m), `--ew-side-gap` (0.02 m). Pairs always run along the building's long axis; each half's real azimuth goes into the yield. Without `--usable`: `--edge-setback`, `--obstacle-clearance` (default 0).
 - `<out>_yield.json` now records the neat rule used (`rules`) and the East-West settings (`orientation.ew`).
 
 Tests behind the new defaults (East-West, 540 W, the new good zone and packing; neat panels, then kWh a year):
 
 | Neat cut-off / smallest block | Institut 6 m² | Institut 12 m² | A160 6 m² | A160 12 m² |
 |---|---|---|---|---|
-| 70% | 138 (93,409) | 134 (90,837) | 280 (189,777) | 264 (179,264) |
-| **75% (new default)** | **136 (92,215)** | 132 (89,643) | **276 (187,597)** | 256 (174,723) |
-| 80% | 136 (92,215) | 132 (89,643) | 264 (182,069) | 248 (171,059) |
-| 85% (old) | 136 (92,215) | 132 (89,643) | 232 (162,483) | 220 (153,885) |
+| 70% | 142 (95,488) | 126 (84,936) | 280 (189,777) | 264 (179,264) |
+| **75% (new default)** | **138 (93,227)** | 126 (84,936) | **276 (187,597)** | 256 (174,723) |
+| 80% | 138 (93,227) | 126 (84,936) | 264 (182,069) | 248 (171,059) |
+| 85% (old) | 130 (88,188) | 118 (79,897) | 232 (162,483) | 220 (153,885) |
 
-The cut-off matters on A160, which has more shade, and hardly at all on the Institut. 75% is a middle step. 70% adds only 4 panels on A160 and lets in panels making less than three-quarters of the roof's best. 6 m² keeps 4 more panels on the Institut and 20 more on A160 than 12 m². All of this is an ASSUMPTION, with no source.
+(Institut columns rerun on 30 Nov 2026 after the long-axis fix; A160 was already on its long axis.) The cut-off matters most on A160, which has more shade: 85% drops 44 panels there and 8 on the Institut. 75% is a middle step. 70% adds only 4 panels on each roof and lets in panels making less than three-quarters of the roof's best. 6 m² keeps 12 more panels on the Institut and 20 more on A160 than 12 m². All of this is an ASSUMPTION, with no source.
 
-Shade limit (`--max-shade`), same runs: 0.4 → 0.5 → 0.6 lets more panels through the shade step (Institut 170 → 172 → 172; A160 357 → 368 → 374), but **not one of them joins a neat block**: they are all below the 75% cut-off. The neat counts above are the same for 0.4, 0.5 and 0.6, so the default stays **0.4** (it still decides what "fill the roof" keeps).
+Shade limit (`--max-shade`), same runs: 0.4 → 0.5 → 0.6 lets more panels through the shade step (Institut 168 → 170 → 171; A160 357 → 368 → 374), but **not one of them joins a neat block**: they are all below the 75% cut-off. The neat counts above are the same for 0.4, 0.5 and 0.6, so the default stays **0.4** (it still decides what "fill the roof" keeps).
 
 The run prints a table of all six layouts and draws them in `<out>_options.png`. All layouts are listed under `variants` in `<out>_yield.json`, each with its `funnel` (how many panels at each step) and `left_out` (which panels and why). `--layout neat --panel-wp 540` makes that layout the main output (`<out>_hourly.csv`), which steps 04-09 use.
 

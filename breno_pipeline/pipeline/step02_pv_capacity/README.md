@@ -142,9 +142,10 @@ Panels go in **back-to-back pairs along the building**: one half faces the build
 | Gap after every pair | **0.40 m** | **measured on ICGC orthophoto / LiDAR, ~0.25 m per pixel, approximate**: real block 1 repeats every 2.63 m on the photo and 2.66 m in the LiDAR, minus the pair's depth 2 × 1.134 m × cos 10° = 2.234 m. Check: 5 pairs in block 1's 12.79 m. Racking makers put the walkway in this gap: 150 mm [Schletter FixGrid East-West manual](https://portal.segensolar.co.za/reseller/docs/03_20201220_installation_guide_FixGrid_EW_FixGrid_EW.PDF), 8 in = 0.20 m [Unirac RMDT manual](https://ladpw.org/bsd/lib/fp/Small%20Residential%20Rooftop%20Solar%20Energy%20Systems/LA%20County%20Recognized%20UL%202703%20Racking%20Systems/Unirac%20RMDT%20Ballast%20System%20Installation%20Guide.PDF) |
 | Extra walkways every few pairs | none | none on the photo; none in the manuals above |
 | Gap between panels side by side in a row | **0.02 m** (since 30 Nov 2026; south rows keep 0.05 m) | the clamp gap: [EcoFasten ClickFit guide](https://pw.lacounty.gov/bsd/lib/fp/Small%20Residential%20Rooftop%20Solar%20Energy%20Systems/LA%20County%20Recognized%20UL%202703%20Racking%20Systems/EcoFasten%20Clickfit%20Installation%20Guide.pdf) adds 3/4 in (19 mm) per gap; [Unirac RM5 guide](https://unirac.com/document/rm5-install-guide/) allows 1/4-1 in (6-25 mm) |
-| Grid fitting | offsets every 0.05 m along and across the rows (was 0.25 m); both building axes; the fit with the **most whole pairs** wins (then the most panels; a tie keeps the building's own axis) | ASSUMPTION, packing method. An East-West plant faces both ways, so either axis is a normal choice; `--ew-building-axis-only` turns the second axis off |
+| Direction | **pair ridge and each panel's long side parallel to the building's long axis** (the longest edge of the footprint's minimum rotated rectangle); the two halves face square to it (Institut: 218.5° and 38.5°). Laid out in the roof's own frame, then rotated back to the map | rule for every roof (Breno, 30 Nov 2026); real CEP9 plant: halves 218.5° / 38.5° |
+| Grid fitting | offsets every 0.05 m along and across the rows (was 0.25 m), in the long-axis frame; the fit with the **most whole pairs** wins (then the most panels) | ASSUMPTION, packing method |
 
-Since 30 Nov 2026 the 0.40 m pair gap is the **general default for every East-West roof** (ASSUMPTION: a typical walkway, measured once on the CEP9 photo; the two manuals give 0.15-0.20 m, so 0.40 m is on the safe side). Step 03 flags: `--ew-pair-gap`, `--ew-side-gap`, `--ew-building-axis-only`.
+Since 30 Nov 2026 the 0.40 m pair gap is the **general default for every East-West roof** (ASSUMPTION: a typical walkway, measured once on the CEP9 photo; the two manuals give 0.15-0.20 m, so 0.40 m is on the safe side). Step 03 flags: `--ew-pair-gap`, `--ew-side-gap`.
 
 ## General packing rules (30 Nov 2026)
 
@@ -156,7 +157,7 @@ Goal: pack panels the way real East-West flat-roof plants do, **with the same ru
 | Obstacle clearance | 0.5 m | **0** | step 02 `--obstacle-clearance` |
 | East-West: gap inside a pair / after a pair | 0 / 0.40 m | 0 / 0.40 m (now the general default) | step 03 `--ew-pair-gap` |
 | East-West: gap side by side | 0.05 m | **0.02 m** | step 03 `--ew-side-gap` |
-| East-West grid offsets | every 0.25 m, building axis | **every 0.05 m, both axes, most whole pairs** | step 03 `--ew-building-axis-only` |
+| East-West grid offsets | every 0.25 m, building long axis | **every 0.05 m, long axis, most whole pairs** | — |
 | Neat blocks: yield cut-off | 85% of p90 | **75%** | step 03 `--neat-min-share` |
 | Neat blocks: smallest block | 12 m² | **6 m²** (in practice 4 panels, the 2 x 2 minimum) | step 03 `--neat-min-area` |
 | Neat / best blocks: width | 2 panels both ways | 2 panels both ways, **an East-West pair counts as 2**, so a single column of whole pairs is kept; no single panels, no lone halves | — |
@@ -180,7 +181,7 @@ The pair spacing (0 inside, 0.40 m after) was the same before and after, so it r
 
 ### Blind check (30 Nov 2026)
 
-Both roofs: East-West, 540 W (`cep9_540`), neat blocks, roof treated as empty, **no `--case`** and no site setting. "Old" = the code of commit 67b0f59 run unchanged. "New" = this commit. Outputs are in `data\pv\blind_check\`; pictures: `institut_new_check.png`, `institut_new_building_axis_check.png`, `a160_new_check.png`, `a160_old_check.png` (layout on the ICGC photo), `<run>_options.png`.
+Both roofs: East-West, 540 W (`cep9_540`), neat blocks, roof treated as empty, **no `--case`** and no site setting. "Old" = the code of commit 67b0f59 run unchanged. "New" = this commit. Outputs are in `data\pv\blind_check\`; pictures: `institut_new_check.png`, `a160_new_check.png`, `a160_old_check.png` (layout on the ICGC photo), `<run>_options.png`.
 
 ```
 python -m step02_pv_capacity.read_roof --lat 41.404361 --lon 2.2 --laz-dir data\lidar --out data\roof\cep9_yellow_good --panel-wp 540
@@ -195,28 +196,28 @@ python -m step03_simulate_generation.shade_yield --lat 41.39920581 --lon 2.19309
 |---|---|---|---|---|---|---|
 | Real (photo / official) | 130 | 108 | 58.32 (official) | 73,750 (official) | 1,265 | 1 |
 | Old, neat | 67 | 67 | 36.18 | 45,408 | 1,255 | 0.45 |
-| **New, neat** | **136** | **128** | 73.44 | 92,215 | 1,256 | **0.50** |
-| New, neat, building axis only (`--ew-building-axis-only`, sensitivity, not a site setting) | 138 | 131 | 74.52 | 93,227 | 1,251 | 0.42 |
+| **New, neat** | **138** | **131** | 74.52 | 93,227 | 1,251 | **0.42** |
+| New, neat, before the long-axis fix (rows turned to the short axis, d31b522) | 136 | 128 | 73.44 | 92,215 | 1,256 | 0.50 |
 | Old, fill the roof | 108 | 100 | 58.32 | 73,727 | 1,264 | 0.44 |
-| New, fill the roof | 170 | 161 | 91.80 | 114,581 | 1,248 | 0.44 |
+| New, fill the roof | 168 | 159 | 90.72 | 112,535 | 1,240 | 0.39 |
 
 "Without the yellow strip" subtracts the panels whose centre lies within 1 m of rectangle 3.
 
 Per block (panels whose centre is within 1 m of the real rectangle; IoU of those panels with that rectangle):
 
-| Block (photo) | Photo | Our traced rectangle holds | Old neat | New neat | New, building axis only |
+| Block (photo) | Photo | Our traced rectangle holds | Old neat | New neat | New, before the long-axis fix |
 |---|---|---|---|---|---|
-| Pink, big bottom-right (rect 1) | 70 (7 × 10) | 60 (6 × 10) | 50 (0.68) | 60 (0.75) | 65 (0.64) |
+| Pink, big bottom-right (rect 1) | 70 (7 × 10) | 60 (6 × 10) | 50 (0.68) | 65 (0.64) | 60 (0.75) |
 | Green, centre (rect 2) | 28 (7 × 4) | 20 (5 × 4) | 8 (0.25) | 18 (0.59) | 18 (0.51) |
-| Yellow, left strip (rect 3) | 22 (2 × 10 + 2) | 10 (1 × 10) | 0 | 8 (0.54) | 7 (0.07) |
-| Blue, top strip (rect 5) | 10 (5 × 2) | 5 (5 × 1) | 0 | 6 (0.66) | 8 (0.72) |
-| Elsewhere (no real panels there) | 0 | — | 9 | **44** | 40 |
+| Yellow, left strip (rect 3) | 22 (2 × 10 + 2) | 10 (1 × 10) | 0 | 7 (0.07) | 8 (0.54) |
+| Blue, top strip (rect 5) | 10 (5 × 2) | 5 (5 × 1) | 0 | 8 (0.72) | 6 (0.66) |
+| Elsewhere (no real panels there) | 0 | — | 9 | **40** | 44 |
 
 What it shows:
-- **The total now lands near the photo** (136 against 130; 128 against 108 without yellow). But **this is partly a coincidence.** Inside the real blocks the new rules place 92 panels (photo 130). Another 44 go on parts of the roof the real plant leaves empty: the long corridor north of the skylights, the raised north-west end, the strip north-east of block 1. Our rules have no reason to leave those empty: no shade, yield or size rule removes them. The real plant probably keeps them free for access or by choice, and we have no general rule for that.
+- **The total now lands near the photo** (138 against 130; 131 against 108 without yellow). But **this is partly a coincidence.** Inside the real blocks the new rules place 98 panels (photo 130). Another 40 go on parts of the roof the real plant leaves empty: the long corridor north of the skylights, the raised north-west end, the strip north-east of block 1. Our rules have no reason to leave those empty: no shade, yield or size rule removes them. The real plant probably keeps them free for access or by choice, and we have no general rule for that.
 - **Every block is short of the photo. The first reason is our traced rectangles, not a layout rule.** With the tender's 2.279 m panel along the row, the traced pink block (13.92 m) holds 6 per row, not 7 (7 need 16.0 m). The green trace holds 20, not 28. The yellow trace is one panel wide (2.28 m), not two. The blue trace is 1.8 m deep, less than one pair (2.234 m). So either the photo blocks are larger than our traces, or the real panel lies another way than the tender size suggests. This needs the photo, and no rule was changed for it.
-- **Which rule is responsible where the layout is short even of the trace:** green 18 against 20 and yellow 8 against 10 are most likely the grid fit. One grid serves the whole roof, and its offset is set by all the blocks together, not by each one. Shade, yield cut-off and block size remove nothing there (loss table above). Not changed: a per-block grid would be a new general rule, to discuss first.
-- **The axis choice disagrees with the real plant.** On the full good zone, rows along the other building axis fit 1 more whole pair (fill the roof: 170 against 168), so the halves face 128.5° and 308.5°. The real plant faces 218.5° and 38.5°. Neat counts are almost the same (136 and 138), and the yield per kWp is within 0.4%. It is left as the general rule. `--ew-building-axis-only` gives the real axis on any roof.
+- **Which rule is responsible where the layout is short even of the trace:** green 18 against 20 and yellow 7 against 10 are most likely the grid fit. One grid serves the whole roof, and its offset is set by all the blocks together, not by each one. Shade, yield cut-off and block size remove nothing there (loss table above). Not changed: a per-block grid would be a new general rule, to discuss first.
+- **Direction fixed (30 Nov 2026, after Breno's check of the picture).** The first version also tried rows along the short axis and kept it on the Institut (1 more whole pair), so its halves faced 128.5° and 308.5°: wrong. Now the rule for every roof: the ridge and each panel's long side run parallel to the long axis, so the halves face 218.5° and 38.5°, like the real plant. Neat: 136 → 138 panels, 1,256 → 1,251 kWh per kWp. The IoU went down (0.50 → 0.42), because the one grid for the whole roof is now offset from the real big block: its rows start about a pair north-west of the real ones (`institut_new_check.png`). A160 is unchanged (it already ran along its long axis).
 - **Yield per kWp stays right:** 1,251-1,256 kWh per kWp, against the real 1,265.
 
 **A160** (roof treated as empty; the real roof has PV of unknown size): old neat **188 panels** (101.52 kWp, 131,271 kWh, 1,293 kWh per kWp) → new neat **276 panels** (149.04 kWp, 187,597 kWh, 1,259 kWh per kWp). Fill the roof: 330 → 357. Usable area 1,248.5 → 1,324.2 m². The new run kept the building axis (halves 135.9° / 315.9°). In `a160_new_check.png` the panels on the west side seem to spill past the roof edge. That is the building leaning in the orthophoto (7 floors), not panels off the roof: the layout follows the LiDAR outline.
