@@ -186,9 +186,9 @@ def test_a_block_counts_the_same_whichever_way_it_runs():
 
 def test_block_size_is_an_area_so_big_panels_need_fewer():
     from step02_pv_capacity.layout import MODULES
-    best = layout_options.OPTIONS[2]                               # 16 m2
-    small = layout_options.min_cells(best, MODULES[420].area_m2)   # 420 W residential, 1.95 m2
-    big = layout_options.min_cells(best, MODULES[540].area_m2)     # 540 W CEP9, 2.58 m2
+    big16 = layout_options.make_options(neat_min_area_m2=16)[1]    # a 16 m2 block
+    small = layout_options.min_cells(big16, MODULES[420].area_m2)  # 420 W residential, 1.95 m2
+    big = layout_options.min_cells(big16, MODULES[540].area_m2)    # 540 W CEP9, 2.58 m2
     assert small == 8 and big == 6
     neat = layout_options.OPTIONS[1]                               # 6 m2 since 30 Nov 2026: the 2 x 2 minimum rules
     assert layout_options.min_cells(neat, MODULES[540].area_m2) == 4
@@ -205,11 +205,11 @@ def test_classify_says_why_a_panel_was_left_out():
     assert n == 1 and keep.sum() == 12 and weak[-1] and not weak[:12].any()
 
 
-def test_weak_panels_are_left_out_of_best_blocks():
+def test_weak_panels_are_left_out_of_strict_blocks():
     cells = [(r, c) for r in range(2) for c in range(8)]
     kwh = np.full(len(cells), 600.0)
-    kwh[[0, 8]] = 400.0                      # the first column is shaded
-    keep, n = layout_options.choose(cells, kwh, layout_options.OPTIONS[2])
+    kwh[[0, 8]] = 400.0                      # the first column is shaded (67% of the others)
+    keep, n = layout_options.choose(cells, kwh, layout_options.make_options(neat_min_share=0.93, neat_min_area_m2=16)[1])
     assert n == 1 and keep.sum() == 14 and not keep[0] and not keep[8]
     every, _ = layout_options.choose(cells, kwh, layout_options.OPTIONS[0])
     assert every.all()
@@ -232,7 +232,7 @@ def test_shade_yield_writes_all_variants(offline, tmp_path, monkeypatch):
     res = shade_yield.shade_yield(str(offline), "test", weather_path=str(offline / "tmy.json"),
                                   out=str(tmp_path / "r"), compare_wp=[540])
     ids = {(v["panel_wp"], v["option"]) for v in res["variants"]}
-    assert ids == {(w, o) for w in (420, 540) for o in ("max", "neat", "best")}
+    assert ids == {(w, o) for w in (420, 540) for o in ("max", "neat")}   # "best" removed 30 Nov 2026
     assert (tmp_path / "r_options.png").exists()
     maxv = next(v for v in res["variants"] if v["panel_wp"] == 420 and v["option"] == "max")
     assert maxv["panels"] == res["yield"]["panels"]

@@ -50,7 +50,7 @@ def profiles(times, series):
     return out
 
 
-SITE_OPTIONS = ("max", "neat", "best")   # layouts shown on the website: every client option (30 Nov 2026)
+SITE_OPTIONS = ("max", "neat")   # the two client options: fill the roof and neat blocks ("best" removed 30 Nov 2026)
 
 
 def layout_variants(y, options=SITE_OPTIONS):

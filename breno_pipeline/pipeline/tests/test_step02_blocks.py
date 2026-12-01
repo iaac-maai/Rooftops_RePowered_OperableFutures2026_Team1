@@ -43,11 +43,11 @@ def test_blocks_share_one_grid():
     # two separate roof areas: both blocks sit on the same lattice (same row lines and column lines)
     roof = box(0, 0, 12, 6).union(box(16, 0.4, 28, 6.4))
     pl, lay = _place(roof, bk.BlockRules(own_offset_gain=None))
-    assert lay.n_blocks == 2 and {b["grid"] for b in pl.blocks} == {0}
+    assert lay.n_blocks == 2 and all(b["shared"] for b in pl.blocks)
     g = pl.grids[0]
     lat = pl.lattice
-    v0 = {round((b["box"][1] - g.V[0, 0]) / lat.period_v, 6) % 1 for b in pl.blocks}
-    u0 = {round((b["box"][0] - g.U[0, 0]) / lat.pitch_u, 6) % 1 for b in pl.blocks}
+    v0 = {round((b["v0"] - g.V[0, 0]) / lat.period_v, 6) % 1 for b in pl.blocks}
+    u0 = {round((b["u0"] - g.U[0, 0]) / lat.pitch_u, 6) % 1 for b in pl.blocks}
     assert v0 <= {0.0, 1.0} and u0 <= {0.0, 1.0}                     # every block starts on a lattice line
 
 
@@ -60,8 +60,8 @@ def test_own_offset_only_when_it_gains_a_full_row_or_column():
     fp = box(-1, -1, 29, 11)                                 # building axis = x
     pl1, l1 = _place(a.union(b), bk.BlockRules(own_offset_gain=1), footprint=fp)
     pl5, l5 = _place(a.union(b), bk.BlockRules(own_offset_gain=5), footprint=fp)
-    assert any(b_["grid"] != 0 for b_ in pl1.blocks) and l1.count > l5.count
-    assert all(b_["grid"] == 0 for b_ in pl5.blocks)
+    assert any(not b_["shared"] for b_ in pl1.blocks) and l1.count > l5.count
+    assert all(b_["shared"] for b_ in pl5.blocks)
 
 
 def test_block_rules_in_metres_mean_the_same_for_420_and_540():
@@ -114,3 +114,60 @@ def test_the_layout_ignores_the_reference_file():
     assert "reference" not in inspect.signature(bk.place_blocks).parameters
     from step03_simulate_generation.shade_yield import shade_yield
     assert inspect.signature(shade_yield).parameters["existing_panels"].default is None   # seeding off by default
+
+
+def test_a_block_takes_its_own_small_shift_when_it_gains_a_column():
+    # area a fixes the shared grid (its columns start at u = 0). Area b is 4 panels long + 6 cm (4 x 2.279 + 3 x 0.02
+    # = 9.176 m) but starts 0.14 m off the shared columns, so on the shared grid it holds only 3 panels along. The
+    # per-block shift search (every 5 cm) finds the 4th column: hand count 4 along x 2 pairs = 16 panels.
+    L4 = 4 * M540.long_m + 3 * lo.EW_SIDE_GAP_M
+    a = box(0, 0, 4 * M540.long_m + 3 * 0.02, 3 * PAIR + 2 * 0.40)          # 4 x 3 pairs, sets the grid
+    b_u0 = 2 * (M540.long_m + 0.02) + 0.14 + 20.0                            # 0.14 m off a shared column, far away
+    b = box(b_u0, 0, b_u0 + L4 + 0.06, 2 * PAIR + 0.40)                     # 6 cm spare: more than one 5 cm step
+    fp = box(-1, -1, 45, 10)
+    pl, lay = _place(a.union(b), bk.BlockRules(own_offset_gain=1), footprint=fp)
+    sizes = sorted(Counter(lay.block_of).values())
+    assert sizes == [16, 24]                                                  # 4 x 2 pairs and 4 x 3 pairs
+    pl0, lay0 = _place(a.union(b), bk.BlockRules(own_offset_gain=None), footprint=fp)
+    assert sorted(Counter(lay0.block_of).values()) == [12, 24]                # without the shift: 3 x 2 pairs
+
+
+def test_skylights_and_plant_rooms_get_separate_walkways():
+    roof = box(0, 0, 30, 20)
+    sky, room = box(5, 8, 8, 12), box(20, 8, 24, 12)
+    usable = roof.difference(sky).difference(room)
+    tall = room.buffer(0.01)                                                  # LiDAR cells >= 1 m: only the plant room
+    rules = bk.BlockRules(walkway_m=0.6, skylight_walkway_m=0.0)
+    pl = bk.place_blocks(usable, roof, M540, "ew", rules, edge_tolerance=0, tall_cells=tall)
+    lay = bk.to_layout(pl, M540)
+    assert min(p.distance(room) for p in lay.panels) >= 0.6 - 1e-6
+    assert min(p.distance(sky) for p in lay.panels) < 0.6                     # no walkway at the skylight
+    pl3 = bk.place_blocks(usable, roof, M540, "ew", bk.BlockRules(walkway_m=0.6, skylight_walkway_m=0.3),
+                          edge_tolerance=0, tall_cells=tall)
+    assert min(p.distance(sky) for p in bk.to_layout(pl3, M540).panels) >= 0.3 - 1e-6
+
+
+def test_min_length_is_two_panels_or_the_metres_whichever_is_shorter():
+    # 4.5 m or 2 panels: 540 W needs 2 panels (4.58 m); 420 W also 2 panels (3.46 m < 4.5 m), not 3
+    rules = bk.BlockRules(min_length_m=4.5, min_length_panels=2)
+    for m in (M420, M540):
+        assert bk.cells_needed(bk.make_lattice("ew", m, 10), m, rules)[1] == 2
+    metres_only = bk.BlockRules(min_length_m=4.5)
+    assert bk.cells_needed(bk.make_lattice("ew", M420, 10), M420, metres_only)[1] == 3
+    strip = box(0, 0, 3.6, 3 * PAIR + 2 * 0.40)                               # 2 panels of 420 W wide, 3 pairs deep
+    assert _place(strip, rules, M420)[1].count == 12 and _place(strip, metres_only, M420)[1].count == 0
+
+
+def test_a_block_takes_a_tail_of_whole_pairs():
+    # a 2-column strip of 5 pairs, plus room for one more pair at the end of the left column only (like the CEP9 NW
+    # strip). With tail_rows 1 the block takes it (2 x 5 + 1 = 11 pairs = 22 panels, ONE block); without, 20.
+    w2 = 2 * M540.long_m + lo.EW_SIDE_GAP_M
+    deep5 = 5 * PAIR + 4 * 0.40
+    strip = box(0, 0, w2, deep5).union(box(0, deep5, M540.long_m, deep5 + 0.40 + PAIR))
+    rules = bk.BlockRules(min_area_m2=20.0, tail_rows=1)
+    pl, lay = _place(strip, rules)
+    assert lay.count == 22 and lay.n_blocks == 1 and len(pl.blocks[0]["tail"]) == 1
+    assert _place(strip, bk.BlockRules(min_area_m2=20.0))[1].count == 20
+    # the tail is whole pairs and continues a column of the block
+    j, i = pl.blocks[0]["tail"][0]
+    assert j in (-1, pl.blocks[0]["rows"]) and 0 <= i < pl.blocks[0]["cols"]

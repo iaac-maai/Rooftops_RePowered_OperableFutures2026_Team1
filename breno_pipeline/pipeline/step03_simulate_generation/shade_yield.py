@@ -17,7 +17,7 @@ system after seeing the money in step 08, run again with --max-panels N; the N p
 produce most are kept.
 
 Layout options (see options.py): every run also works out three layouts, "max" (fill the
-roof), "neat" (neat blocks of good panels) and "best" (bigger blocks of the best panels),
+roof) and "neat" (neat blocks of good panels; "best" was removed on 30 Nov 2026),
 for each panel wattage in --compare-wp (default 420 and 540 W). They are listed under
 "variants" in <out>_yield.json, each with its own <out>_hourly_<W>_<option>.csv, and drawn
 side by side in <out>_options.png. --panel-wp and --layout choose which one the main
@@ -124,6 +124,15 @@ def analyse(lroof, footprint, laz_dir, weather, lat, lon, usable=None, max_shade
     return layout.subset(keep), kwh[keep], loss[keep], hourly, dropped, per_panel[keep]
 
 
+def tall_cells(lroof):
+    """Polygon of the roof's LiDAR cells at least blocks.LOW_OBSTACLE_M above the main roof level: plant rooms and
+    stair housings (walkway_m); lower obstacle cells are skylights / low glass (skylight_walkway_m)."""
+    from step02_pv_capacity.blocks import LOW_OBSTACLE_M
+    from step02_pv_capacity.read_roof import height_above_roof
+    h = height_above_roof(lroof)
+    return lroof.grid.cells_to_polygon(lroof.roof & np.isfinite(h) & (h >= LOW_OBSTACLE_M))
+
+
 def block_variants(lroof, fp, usable, weather, lat, lon, module, surface, orient, block_options, fields,
                    ew=None, edge_tolerance=EDGE_TOLERANCE_M, target_kwp=None):
     """Block-first placement (step02_pv_capacity/blocks.py) for every client option, for one panel model.
@@ -146,7 +155,8 @@ def block_variants(lroof, fp, usable, weather, lat, lon, module, surface, orient
     for o in block_options:
         pl = bk.place_blocks(usable, fp, module, kind, o["rules"], tilt, az,
                              pair_gap=ew.get("valley_gap", bk.lo.EW_VALLEY_GAP_M), side_gap=ew.get("side_gap"),
-                             edge_tolerance=edge_tolerance, values=fields[key], target_kwp=target_kwp)
+                             edge_tolerance=edge_tolerance, values=fields[key], target_kwp=target_kwp,
+                             tall_cells=fields.setdefault("tall", tall_cells(lroof)))
         lay = bk.to_layout(pl, module, tilt)
         if lay.count:
             c = lay.centres()
@@ -430,16 +440,17 @@ def case_layout_defaults(case):
 
 
 def block_options_from_args(args):
-    """The fill / neat / best block rules with the command-line overrides (None = the defaults in options.py)."""
+    """The fill / neat block rules with the command-line overrides (None = the defaults in options.py)."""
     import dataclasses
     from .options import NEAT_RULES
     over = {k: v for k, v in (("min_area_m2", args.neat_min_area), ("min_share", args.neat_min_share),
                               ("min_depth_m", args.neat_min_depth), ("min_length_m", args.neat_min_length),
                               ("walkway_m", args.walkway), ("access_path_m", args.access_path),
+                              ("skylight_walkway_m", args.skylight_walkway), ("tail_rows", args.tail_rows),
                               ("max_shade", args.max_shade)) if v is not None}
-    if not over and args.best_min_share is None:
+    if not over:
         return None
-    return make_block_options(dataclasses.replace(NEAT_RULES, **over), args.best_min_share)
+    return make_block_options(dataclasses.replace(NEAT_RULES, **over))
 
 
 def ew_settings(args):
@@ -475,7 +486,7 @@ def main():
     ap.add_argument("--portrait", action="store_true",
                     help="long side of the panel up the slope instead of along the row")
     ap.add_argument("--layout", default="max", choices=[o["id"] for o in OPTIONS],
-                    help="layout for the main outputs: max (fill the roof, default), neat or best")
+                    help="layout for the main outputs: max (fill the roof, default) or neat")
     ap.add_argument("--compare-wp", default="420,540",
                     help="panel wattages to work out all three layouts for (default 420,540)")
     ap.add_argument("--orient", choices=["building", "south", "search", "eastwest"],
@@ -484,7 +495,7 @@ def main():
                          "the best panels x sun, eastwest = East-West back-to-back pairs along the building, "
                          "10 deg, no gap for shade (the case file's 'layout' can set it, see --case)")
     ap.add_argument("--one-deep-rows", type=int,
-                    help="neat and best blocks: also accept a single row of at least this many panels "
+                    help="legacy placement, neat blocks: also accept a single row of at least this many panels "
                          f"(e.g. {ONE_DEEP_MIN_PANELS}; ASSUMPTION; default off unless the case file sets it)")
     ap.add_argument("--neat-min-share", type=float,
                     help="neat blocks: a panel joins a block at this share of the roof's p90 yield (default 0.75)")
@@ -508,9 +519,12 @@ def main():
                     help="keep the sunniest blocks first and stop at this peak power (e.g. 58.32), every option")
     ap.add_argument("--neat-min-depth", type=float, help="neat blocks: minimum depth across the rows, m")
     ap.add_argument("--neat-min-length", type=float, help="neat blocks: minimum length along the rows, m")
-    ap.add_argument("--walkway", type=float, help="neat and best: walkway kept around skylights and plant rooms, m")
-    ap.add_argument("--access-path", type=float, help="neat and best: access path kept around every block, m (0 = off)")
-    ap.add_argument("--best-min-share", type=float, help="best blocks: block yield cut (share of the roof's best)")
+    ap.add_argument("--walkway", type=float, help="neat blocks: walkway kept around plant rooms and tall obstacles, m")
+    ap.add_argument("--skylight-walkway", type=float,
+                    help="neat blocks: walkway kept around skylights and other low obstacles (under 1 m), m")
+    ap.add_argument("--tail-rows", type=int,
+                    help="neat blocks: rows of whole pairs a block may add beyond each end of its columns (0 = none)")
+    ap.add_argument("--access-path", type=float, help="neat blocks: access path kept around every block, m (0 = off)")
     ap.add_argument("--edge-setback", type=float,
                     help="without --usable: metres kept free along the roof edge (default 0; e.g. 1 for a fire-access rule)")
     ap.add_argument("--obstacle-clearance", type=float,

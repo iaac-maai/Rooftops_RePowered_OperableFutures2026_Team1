@@ -160,7 +160,7 @@ Goal: pack panels the way real East-West flat-roof plants do, **with the same ru
 | East-West grid offsets | every 0.25 m, building long axis | **every 0.05 m, long axis, most whole pairs** | — |
 | Neat blocks: yield cut-off | 85% of p90 | **75%** | step 03 `--neat-min-share` |
 | Neat blocks: smallest block | 12 m² | **6 m²** (in practice 4 panels, the 2 x 2 minimum) | step 03 `--neat-min-area` |
-| Neat / best blocks: width | 2 panels both ways | 2 panels both ways, **an East-West pair counts as 2**, so a single column of whole pairs is kept; no single panels, no lone halves | — |
+| Neat blocks: width | 2 panels both ways | 2 panels both ways, **an East-West pair counts as 2**, so a single column of whole pairs is kept; no single panels, no lone halves | — |
 | Panel edge across the good-zone boundary | 0 (fully inside the cells) | **0.25 m** (half a LiDAR cell, ASSUMPTION) | step 03 `--edge-tolerance` |
 | Rectangles of panels already installed | usable only where the LiDAR reads them as flat | usable and filled first (2183f5f); **OFF again since block-first placement (30 Nov 2026)**: layouts use the LiDAR alone | step 02 `--merge-existing-panels`, step 03 `--existing-panels` (legacy, opt-in) |
 | Shade limit | 0.4 | **0.4, unchanged**: 0.5 and 0.6 add no neat panel on either test roof (table in the step 03 README) | step 03 `--max-shade` |
@@ -251,7 +251,7 @@ What it shows:
 
 Not rerun: the ROI (step 08). We wait for CEP9's answer on 108 or 130 panels. The website's roof section shows the latest Institut run.
 
-The yield model uses each half's own azimuth. In step 03's neat and best blocks, each half is judged against the best panels facing the same way, so the half that faces away from the sun is not called "weak" by design. With `--one-deep-rows 4`, a single row of at least 4 panels also counts as a block (ASSUMPTION: the real strips 3 and 5 are one row deep); in East-West a pair is already 2 rows deep.
+The yield model uses each half's own azimuth. In step 03's neat blocks, each half is judged against the best panels facing the same way, so the half that faces away from the sun is not called "weak" by design. With `--one-deep-rows 4`, a single row of at least 4 panels also counts as a block (ASSUMPTION: the real strips 3 and 5 are one row deep); in East-West a pair is already 2 rows deep.
 
 **Default only for the CEP9 case:** `step01_select_host/cases/cep9.json` has `"layout": {"orient": "eastwest", "one_deep_rows": 4}` on the Institut roof, and step 03 reads it with `--case cep9`. Every other case keeps south rows. The code has no CEP9 special case.
 
@@ -283,3 +283,5 @@ The real CEP9 panel blocks were redrawn from Breno's count on the Google Maps ph
 Each block covers its old trace (95-100%) and grows where the photo shows panels, staying inside the LiDAR good zone minus the skylights (99-100%). The old step 02 traces are kept in `data\roof\cep9_old_traces_step02.geojson`.
 
 **Why the old trace of the NW strip (rectangle 3) was short:** it held one column of exactly 5 pairs (12.78 m), while the real strip has 2 columns and an extra pair on the outer column (6 pair-rows there). The detector cuts a photo blob where a row holds under 50% of the fullest row. The extra pair fills 1 of 2 columns, exactly 50%, so it was cut. Why the outer column was lost is not known; possibly it merges with the parapet in the photo. The "real panel rectangles first" rule then copied the short trace into the layout.
+
+**Round 2 (30 Nov 2026):** block-first placement now also has a per-block grid shift, a separate skylight walkway (obstacle parts under 1 m above the roof, per LiDAR cell), the length rule "2 panels or 4.5 m, whichever is shorter", and tails. The "best blocks" option is removed. Results: step 03 README, "Calibration round 2".

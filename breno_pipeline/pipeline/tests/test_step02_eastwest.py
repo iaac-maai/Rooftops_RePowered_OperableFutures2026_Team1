@@ -61,9 +61,9 @@ def test_each_ew_half_is_judged_against_its_own_direction():
     cells = [(j, i) for j in range(2) for i in range(4)]      # one pair, 4 long
     kwh = np.array([760.0] * 4 + [690.0] * 4)                 # the half facing away makes 9% less
     az = [218.5] * 4 + [38.5] * 4
-    best = next(o for o in op.OPTIONS if o["id"] == "best")  # 93% cut-off
-    assert op.classify(cells, kwh, best, MOD.area_m2)[0].sum() == 0               # one roof-wide p90: weak half
-    assert op.classify(cells, kwh, best, MOD.area_m2, azimuths=az)[0].sum() == 8  # per direction: a 2 x 4 block
+    strict = op.make_options(neat_min_share=0.93)[1]         # a 93% cut-off (legacy neat rule, stricter)
+    assert op.classify(cells, kwh, strict, MOD.area_m2)[0].sum() == 0               # one roof-wide p90: weak half
+    assert op.classify(cells, kwh, strict, MOD.area_m2, azimuths=az)[0].sum() == 8  # per direction: a 2 x 4 block
 
 
 def test_the_case_file_sets_the_layout_default():

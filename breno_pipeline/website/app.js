@@ -346,7 +346,7 @@
     const chosen = D.roof.chosen || { panel_wp: 420, option: "max" };
     // one tab per layout: Actual first, then each panel size with "fill the roof" before "neat blocks"
     const keyOf = (v) => (v.actual ? "actual" : v.panel_wp + "_" + v.option);
-    const order = { max: 0, neat: 1, best: 2 };
+    const order = { max: 0, neat: 1 };
     const tabs = [...V].sort((a, b) => (a.actual ? -1 : b.actual ? 1 : a.panel_wp - b.panel_wp || order[a.option] - order[b.option]));
     const state = { key: chosen.option === "actual" ? "actual" : chosen.panel_wp + "_" + chosen.option };
     if (!tabs.some((v) => keyOf(v) === state.key)) state.key = keyOf(tabs[0]);
