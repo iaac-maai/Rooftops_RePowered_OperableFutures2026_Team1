@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI and models | Roofscapes research</title>
+  <meta name="description" content="The trained models, simulations and outstanding validation behind Roofscapes.">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="research-theme.css"><link rel="stylesheet" href="ai-models.css">
+</head>
+<body>
+<a class="research-skip" href="#models">Skip to models</a>
+<header class="research-topbar">
+  <a class="research-wordmark" href="./" aria-label="Roofscapes home"><span class="research-mark">R<span>·</span></span><span>ROOFSCAPES<small>(RE)POWERED</small></span></a>
+  <span class="research-divider" aria-hidden="true"></span><span class="research-header-copy">The evidence behind the idea.</span>
+  <div class="research-header-right"><a href="research.html">Research view ↗</a><a href="./">Owner view ↗</a></div>
+</header>
+<main class="models-page" id="models">
+  <a class="models-back" href="research.html">← Back to research</a>
+  <header class="models-hero">
+    <div><p class="models-kicker">RESEARCH / AI &amp; METHODS</p><h1>What powers<br><em>the predictions?</em></h1><p class="models-intro">A closer look at the learning, simulations and assumptions behind our research.</p></div>
+    <div class="models-visual" aria-hidden="true"><div class="models-orbit orbit-one"></div><div class="models-orbit orbit-two"></div><div class="models-core">R<span>·</span></div><i class="node node-one"></i><i class="node node-two"></i><i class="node node-three"></i><div class="models-visual-label">DATA → INSIGHT</div></div>
+  </header>
+  <section class="models-section" aria-labelledby="learning-heading">
+    <div class="section-heading"><div><p class="models-kicker">01 / TRAINED EXPERIMENTS</p><h2 id="learning-heading">Where learning comes in.</h2></div><p>Models learn patterns from historical data. Their performance on a new Barcelona building still needs to be tested.</p></div>
+    <div class="model-cards">
+      <article class="model-card"><div class="model-card-top"><span class="model-number">01</span><span class="status-pill">TRAINED · EXPERIMENTAL</span></div><h3>Building demand</h3><p>Estimates daily electricity use by building type, season and contracted power using a gradient-boosted tree. Hourly profile tables are learned separately from Spanish meter patterns.</p><div class="model-detail"><b>Learning from</b><span>GoiEner hourly smart meters, mainly from the Basque Country and Navarre.</span></div><div class="model-detail"><b>Held-out test</b><span>27.05 kWh/day mean error across 592 supply points, versus 46.37 for the simple average baseline.</span></div><p class="model-note">The trained daily model is not wired into the displayed sharing results. Learned hourly tables are optional; estimates depend on available inputs and are not Barcelona meter readings.</p></article>
+      <article class="model-card"><div class="model-card-top"><span class="model-number">02</span><span class="status-pill">TRAINED · EXPERIMENTAL</span></div><h3>Electricity prices</h3><p>A gradient-boosted tree explores how calendar patterns and recent prices may help predict future hourly electricity prices.</p><div class="model-detail"><b>Learning from</b><span>Historical Spanish PVPC price data, trained on 2023–24 and tested on 2025.</span></div><div class="model-detail"><b>Held-out test</b><span>Two days ahead: €0.0202/kWh mean error versus €0.0225 for the best simple baseline.</span></div><p class="model-note">An experiment, not a guarantee of future prices. The A160 battery sensitivity uses historical prices with perfect foresight, not this forecast.</p></article>
+    </div>
+  </section>
+  <section class="models-section" aria-labelledby="pipeline-heading">
+    <div class="section-heading"><div><p class="models-kicker">02 / THE FULL PICTURE</p><h2 id="pipeline-heading">More than one kind of model.</h2></div><p>Not every part needs machine learning. Physical simulations and transparent calculations do important work too.</p></div>
+    <div class="method-list">
+      <article><span>01</span><div><h3>Roof &amp; solar</h3><p>Geospatial rules, panel layouts and solar simulation estimate rooftop potential and generation. These are physical and geometric calculations.</p></div><b>SIMULATION</b></article>
+      <article><span>02</span><div><h3>Sharing fit</h3><p>Hourly solar and demand can be compared to explore which neighbours may use available energy. Allocation and optimisation use explicit rules.</p></div><b>CALCULATION</b></article>
+      <article><span>03</span><div><h3>Investment choices</h3><p>Financial scenarios compare costs and possible benefits under stated assumptions; they are not a trained investment adviser.</p></div><b>SCENARIOS</b></article>
+    </div>
+    <aside class="models-callout"><span>LOOKING AHEAD</span><h3>A faster AI sharing screen</h3><p>An XGBoost partner-screening model is a research possibility, not a trained or validated feature. It would need to be tested against direct hourly matching and independent meter data.</p></aside>
+  </section>
+  <section class="models-section models-evidence" aria-labelledby="evidence-heading">
+    <p class="models-kicker">03 / EVIDENCE &amp; LIMITS</p><h2 id="evidence-heading">What the results can tell us.</h2><p>Bilbao-region meter patterns and Barcelona aggregate consumption can support synthetic profiles, but do not describe an individual Barcelona building. A160 scenarios are hypothetical; CEP9 monitoring and independent local meters are needed for validation. No sharing agreement is created by a prediction.</p>
+    <details><summary>View the research files behind these descriptions</summary><ul><li>Demand training and held-out report: <code>pipeline/step05_forecast_demand/train_profile_model.py</code> and <code>pipeline/examples/demand_model/report.json</code>.</li><li>Price forecast and held-out report: <code>pipeline/step06_prices_and_battery/price_model.py</code> and <code>pipeline/data/prices/price_model_report.json</code>.</li><li>A160 scenario limitations: <code>docs/A160_INTEGRATION_2DEC.md</code> and <code>docs/SCALING_BEYOND_A160.md</code>.</li></ul></details>
+  </section>
+  <footer class="models-footer"><span>ROOFSCAPES (RE)POWERED · IAAC RESEARCH STUDIO</span><a href="research.html">Return to research ↗</a></footer>
+</main>
+</body></html>
