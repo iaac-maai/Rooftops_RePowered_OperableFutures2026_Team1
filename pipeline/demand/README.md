@@ -191,12 +191,88 @@ Limits (be honest about them in the presentation):
 - The monthly pattern in the open data changes a lot from year to year (meters moving
   between sectors), so it is a weak test.
 
+## Hour by hour from real meters: GoiEner (Basque Country)
+
+Barcelona's open data has only 4 blocks of 6 hours, so it cannot say how a bar's day is spread
+over 24 hours. GoiEner can: a Basque energy cooperative that published one hourly file per
+customer (about 25,000 meters), with each customer's activity code (CNAE).
+
+**1. Clean** (`goiener_clean.py`). It runs on your own laptop (the raw file is 508 MB), from `pipeline/`:
+
+```
+pip install zstandard
+python -m demand.goiener_clean --metadata "C:\...\goiener\metadata.csv" --archive "C:\...\goiener\imp-post.tzst" --out "C:\...\goiener\clean"
+```
+
+- One year **after COVID** and after Spain's tariff change of June 2021: 1 June 2021 to 31 May 2022.
+- No solar panels of their own, a known tariff (no 6.x), at most 10% missing, really in use
+  (200 kWh a year or more), at most 1% impossible readings (above 1.5 x contracted power).
+- Every non-home meter is kept, plus 2,000 random homes (seed 42).
+- 25,559 customers -> **4,068 clean meters** (1,892 homes, 1,902 services, 274 industry).
+  The count after every step is in `data/goiener_cleaning_report.json`.
+- The notebooks also remove street lights (public meters that use more than half at night): **3,852 meters**.
+
+**2. The clock.** GoiEner's times end in "Z" (UTC), but they are **local Spanish time**: schools
+wake at 9:00 and homes at 8:00 in the same file hour, before and after both clock changes.
+So the hours are never moved. They become UTC only at the very end.
+
+**3. Does the north behave like Barcelona?** (`notebooks/goiener_vs_barcelona.ipynb`)
+
+- **Time of day: yes.** The weekday share of each 6-hour block is close: homes within 1.4 points,
+  services within 4.4, industry within 6.3.
+- **Weekends and months: no.** Services' months even go the opposite way (correlation -0.83).
+- So we take **only the shape of the day** from GoiEner. kWh levels, seasons, AC and heating
+  stay with this engine.
+
+**4. Which method predicts the hours best?** (`notebooks/hourly_model_goiener.ipynb`)
+Tested on meters the method never saw (5 groups of meters, `GroupKFold`). The score is the share
+of the day's kWh put in the wrong hours (lower is better):
+
+| method | wrong hours |
+|---|---|
+| each 6-hour block spread evenly | 19.5% |
+| this engine's schedules (`data/schedules.csv`, only the types it has) | 21.4% |
+| **GoiEner average shape** per type, day type and month | **18.5%** |
+| trained model (gradient boosting) | 18.4% |
+| trained model + bill (contracted power, tariff) | 18.4% |
+
+The trained model is not better than the average, so **we keep the average** (simpler, easy to explain).
+The engine's schedules miss most for restaurants (32% wrong, 16% with GoiEner), bars (26% vs 14%),
+gyms (41% vs 26%) and shops (28% vs 20%). The 18% left is what the type alone cannot tell
+(one bar opens at 7:00, another at 12:00): real opening hours or the building's own meter (Datadis) would help.
+
+**5. Corrected to Barcelona.** Each sector x day type x month x 6-hour block is scaled to
+Barcelona's own share (open data 2023-2024); inside each block, the hour-by-hour detail stays GoiEner's.
+Tested on 2025 (never used): the share of the day in the wrong block drops from 2.6-5.4% to 0.9-2.5%.
+
+**Output: `data/hourly_shapes_barcelona.csv`** (`type, sector, day_type, month, hour, share`):
+13 types (home, office, shop, supermarket, restaurant, bar, hotel, gym, school, university,
+cinema, industry, other services) x weekday, saturday, sunday, holiday x 12 months x 24 **local** hours.
+`share` adds up to 1 for each day: day's kWh x share = kWh in that local hour.
+
+- **Holiday** rows exist only for the 6 months that had a holiday in GoiEner's year
+  (January, April, August, October, November, December). In other months use the Sunday shape
+  (as this engine already does: holidays follow the Sunday hours).
+- **Cinema** (3 meters) and **university** (2 meters) rest on very few meters: use with care.
+- **Not used by `run.py` yet.** Next step: put these shapes in place of `schedules.csv`.
+  When the yearly file is written in UTC: 9:00 local = 8:00 UTC in winter and 7:00 UTC in summer;
+  on the last Sunday of March (no 2:00) that hour's share goes to 3:00; on the last Sunday of
+  October (2:00 twice) it is split over the two UTC hours. No kWh is lost
+  (`day_to_utc` in `notebooks/hourly_model_goiener.ipynb`, section 6).
+
+**Data rule.** GoiEner files with one row or column per meter (raw and clean) stay on our own
+laptops and are **never pushed** (`.gitignore` blocks them). Only averages per type are in this repo.
+Credit: GoiEner smart meter data, Zenodo, doi:10.5281/zenodo.7362094.
+
 ## Next steps
 
 1. Run with the real neighbours table and the real weather of the decision year.
 2. Add `annual_kwh` wherever there are bills.
-3. The AI model (trained on GoiEner, real Spanish meters) must beat this baseline on
-   buildings it has not seen. This baseline is scenario S2 ("shares from schedules, no AI").
+3. Hourly shape: on meters it never saw, GoiEner's average shape beats this engine's schedules
+   (18.5% vs 21.4% of the day in the wrong hours), and a trained model does not beat the average
+   (see "Hour by hour from real meters" above). Next: use `data/hourly_shapes_barcelona.csv` in
+   `run.py` in place of `schedules.csv`, and ask each neighbour for its opening hours.
+   This baseline is scenario S2 ("shares from schedules, no AI").
 
 ## Sources
 
@@ -204,6 +280,8 @@ Limits (be honest about them in the presentation):
 - Holidays: Generalitat de Catalunya (Ordre EMT/81/2022, EMT/85/2024, EMT/66/2025),
   Ajuntament de Barcelona (Gaseta Municipal, calendari de festius).
 - Real data: Open Data BCN `consum-electricitat-bcn` (Datadis).
+- Hourly shapes: GoiEner smart meter data (Basque Country and Navarre, June 2021 - May 2022),
+  Zenodo doi:10.5281/zenodo.7362094.
 - Weather: Open-Meteo historical archive (ERA5).
 - Programs within 200 m: Google Maps (names, opening hours), Catastro cache (use, floors, area, flats),
   NH Hotels website (129 rooms), Travelocity (ZT hotel, 150 rooms), Urban Sports Club / Wellhub

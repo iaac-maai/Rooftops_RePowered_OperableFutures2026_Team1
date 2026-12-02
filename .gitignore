@@ -29,3 +29,10 @@ Thumbs.db
 # Never just "data/": that would also hide website/data, the files the map reads.
 /data/
 /pipeline/lluria56_*
+
+# GoiEner smart meters: one row or column per meter, never shared.
+# Only the averages per type go in the repo (pipeline/demand/data/hourly_shapes_barcelona.csv).
+*.tzst
+goiener_hourly_clean*
+goiener_customers_clean*
+pipeline/demand/notebooks/data/
