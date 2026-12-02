@@ -1,18 +1,22 @@
 """Step 08: the roof owner's return over 25 years, for three ways of using the surplus.
 
     python -m step08_compare_investment.roi --host-dir data\\host\\cep9 --battery-dir data\\battery\\cep9 ^
-        --match-dir data\\match\\cep9_wired --sharing-dir data\\sharing\\cep9 --agreed-dir data\\agreed\\cep9 ^
-        --prices-dir data\\prices --kwp 52.38 --connection legal --out data\\roi\\cep9_legal
+        --match-dir data\\neighbours\\cep9 --sharing-dir data\\sharing\\cep9_fixed --agreed-dir data\\agreed\\cep9 ^
+        --prices-dir data\\prices --kwp 58.32 --connection legal --out data\\roi\\cep9_legal
     add --manager-fee-eur-per-member 0 for CEP9's real case (no manager fee)
+    wired: --sharing-dir data\\sharing\\cep9 (the battery agent) --connection wired
 
 The owner pays for the panels and keeps them. The host uses what it can (the same in every option).
 The options differ only in what happens to the SURPLUS, the solar the host doesn't use itself:
 
   A    sell it to the grid
   B    share it with a community of neighbours: guests pay (1 - discount) x PVPC of each hour
-       (default discount 10%); what they don't take goes to the grid as in A
+       (default discount 10%); what they don't take goes to the grid as in A.
+       legal route: FIXED shares every hour (step 07 fixed_shares.py); only the host's unused
+       share earns the owner grid compensation. wired route: the battery agent splits each hour.
   C    a battery at the host, charged only from the panels; what is left goes to the grid as in A
-  B+C  both: neighbours and a battery
+  B+C  both: neighbours and a battery. Wired route only: there is no B+C with fixed shares
+       (team decision, 2 Dec 2026).
   REF  "CEP9 real terms", for reference only (never recommended): fixed shares agreed in advance
        (step 07 agreed_shares.py, e.g. host 0.30), the power given to the members for free. The owner
        gets only the host's own share x PVPC, plus compensation for the part of that share the host
@@ -21,7 +25,9 @@ The options differ only in what happens to the SURPLUS, the solar the host doesn
 All options use the same panels. Nothing is simulated here: the kWh and EUR come from the files
 the earlier steps wrote.
   A    step 04 host_table.csv: self-consumed and surplus kWh per hour, priced with step 06's PVPC
-  B    step 07 battery_agent_summary.json, "without_battery" (guests, no battery)
+  B    in --sharing-dir: step 07 fixed_share_summary.json if it is there (fixed shares), otherwise
+       battery_agent_summary.json, "without_battery" (guests, no battery). The legal route refuses
+       anything but sourced fixed shares (allocation_method "verified_fixed_coefficients").
   C    step 06 battery_sizing.json, one row per battery size
   B+C  step 07 battery_agent_summary.json, "sizing_with_guests" (guests, one row per battery size)
   REF  step 07 agreed_shares_summary.json (in --agreed-dir): the host's share and the members;
@@ -58,8 +64,10 @@ The choices made in this file (all ASSUMPTIONS, also listed in the README):
   - the cap compares the compensation with the host's grid kWh x the WHOLE PVPC price. The real
     rule caps it at the energy part of the bill only, so our cap is a bit generous.
   - the cap is applied to the host's bill only (with guests too).
-  - the legal route uses the same hourly kWh as the wired one (hourly sharing coefficients);
-    only the costs differ.
+  - the legal route uses fixed shares (step 07 fixed_shares.py), the wired route the battery
+    agent's hourly split; so their kWh differ as well as their costs (since 2 Dec 2026; before,
+    both used the battery agent's kWh).
+  - legal route: a guest's unused share is compensated on that guest's own bill, not the owner's.
   - a battery is replaced every floor(life) years at today's price; nothing is left over at the end
     of the analysis (no residual value), and no replacement is bought in the last year.
   - upkeep and other costs don't rise with prices; only money in is escalated.
@@ -84,6 +92,7 @@ ROUTE_FACTOR = 1.3          # ASSUMPTION: cable route length / straight-line dis
 OPTIONS = ("A", "B", "C", "B+C", "REF")
 REFERENCE = ("REF",)        # shown next to the options, never recommended
 BATTERY_PRICE_MAX = 5000.0  # EUR/kWh: the break-even search looks between 0 and this
+FIXED_SUMMARY = "fixed_share_summary.json"     # step 07 fixed_shares.py; read before the battery agent's file
 
 
 # ---------------------------------------------------------------- inputs from earlier steps
@@ -163,12 +172,19 @@ def read_inputs(host_dir, battery_dir, sharing_dir, match_dir, prices_dir, kwp, 
             raise SystemExit(f"battery_sizing.json was run with price year {bs.get('price_year')}, not {year}")
         inputs["C_rows"] = [_money_row(r, "battery_sizing.json") for r in bs["rows"] if r["battery_type"] == battery_type]
     if sharing_dir:
-        sh = json.loads((Path(sharing_dir) / "battery_agent_summary.json").read_text(encoding="utf-8"))
+        fixed_path = Path(sharing_dir) / FIXED_SUMMARY
+        fixed = fixed_path.exists()
+        name = FIXED_SUMMARY if fixed else "battery_agent_summary.json"
+        sh = json.loads((Path(sharing_dir) / name).read_text(encoding="utf-8"))
         inputs["sharing_allocation_method"] = sh.get("allocation_method", "legacy_unknown_or_dynamic")
+        inputs["sharing_shares_source"] = sh.get("shares_source")
+        inputs["sharing_fixed"] = fixed
         res = sh["price_years"][str(year)]
-        inputs["B"] = _money_row(res["without_battery"], "battery_agent_summary.json")
+        inputs["B"] = _money_row(res["without_battery"], name)
         sizing = sh.get("sizing_with_guests") or []
-        if sizing and str(year) == "typical":
+        if fixed:        # fixed shares: no B+C (team decision, 2 Dec 2026)
+            inputs["BC_rows"] = []
+        elif sizing and str(year) == "typical":
             inputs["BC_rows"] = [_money_row(r, "battery_agent_summary.json") for r in sizing
                                  if r["battery_type"] == battery_type]
         else:    # the size was fixed with --battery-kwh, or another price year: only the chosen size is known
@@ -191,7 +207,7 @@ def read_inputs(host_dir, battery_dir, sharing_dir, match_dir, prices_dir, kwp, 
 def validate_allocation_compatibility(connection, inputs):
     """Flexible wired dispatch cannot establish a fixed-coefficient legal ROI."""
     if connection == 'legal' and inputs.get('B') is not None and inputs.get('sharing_allocation_method') != 'verified_fixed_coefficients':
-        raise SystemExit('Legal sharing ROI is blocked: battery-agent flows use dynamic wired dispatch, not verified fixed-coefficient allocation. Review a consistent allocation model before comparing options.')
+        raise SystemExit('Legal sharing ROI is blocked: battery-agent flows use dynamic wired dispatch, not verified fixed-coefficient allocation. Review a consistent allocation model before comparing options. For fixed shares, run step07_share_energy.fixed_shares with --shares-source and pass its folder as --sharing-dir.')
 
 
 # ---------------------------------------------------------------- the money
@@ -368,8 +384,10 @@ def battery_break_even(inputs, c):
 
 
 def max_cable_m(inputs, c):
-    """Most metres of cable (in total) for which B, wired, still beats A. <= 0: wired never beats A."""
-    if inputs["B"] is None or not inputs["guests"]:
+    """Most metres of cable (in total) for which B, wired, still beats A. <= 0: wired never beats A.
+    None with fixed shares: a cable lets the hourly split change, so fixed-share kWh can't price it
+    (see the wired run instead)."""
+    if inputs["B"] is None or not inputs["guests"] or inputs.get("sharing_fixed"):
         return None
     npv_a = build_option("A", inputs["A"], inputs["kwp"], c)["npv_eur"]
     b0 = evaluate({**inputs, "C_rows": [], "BC_rows": []}, c, "wired", 0.0)["B"]["npv_eur"]
@@ -454,6 +472,8 @@ def run(inputs, costs, connection="legal", cable_m=None):
     sens = sensitivity(inputs, costs, connection, cable_m, rec)
     return {
         "connection": connection, "kwp": inputs["kwp"], "price_year": inputs["price_year"],
+        "sharing_allocation_method": inputs.get("sharing_allocation_method"),
+        "sharing_shares_source": inputs.get("sharing_shares_source"),
         "guest_discount": inputs["guest_discount"], "guests": inputs["guests"],
         "cable_m": cable_m, "cable_m_source": cable_source,
         "host": {"generation_kwh": inputs["host_generation_kwh"], "self_consumed_kwh": inputs["host_self_consumed_kwh"],

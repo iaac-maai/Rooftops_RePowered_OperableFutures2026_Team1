@@ -27,7 +27,7 @@ Leave out `--candidates-csv` to search Catastro for every plot within reach (nee
 | Who gets the solar each hour | whoever needs it: host first, then guests | **a fixed share (beta)** per member for the whole year, set in advance from each one's use in sunny hours |
 | Unused share | goes to the next building in need | goes to the grid |
 | Works outside Spain | yes | no |
-| Battery | yes (`battery_agent.py`) | no: compare with `allocation.py` and `agreed_shares.py` |
+| Battery | yes (`battery_agent.py`) | no: compare with `allocation.py` and `agreed_shares.py`; option B for step 08 from `fixed_shares.py` |
 
 Use `legal` for central Barcelona, where buildings are close but cables across streets are not realistic.
 
@@ -63,6 +63,14 @@ In both modes the best group is all 4 members (fire station, Maria Espinalt, Can
 2. **`allocation.py`**: the Spanish sharing-law options with betas (no battery): `host_only` (host = 1), `fixed` (one beta per participant for the year) and `hourly` (a beta per hour, agreed in advance from predicted use; allowed by RD 244/2019's hourly coefficient file). `--actual` tests betas made from predictions against real meter data. Outputs: `allocation.csv`, `allocation_summary.json`, `betas_hourly.csv`.
 
 3. **`agreed_shares.py`**: CEP9's own terms, fixed shares agreed in advance and free power, for comparison with our tool.
+
+4. **`fixed_shares.py`** (2 Dec 2026): option B on the **legal route** for step 08, with fixed shares every hour. Each member gets share × output, uses what it needs, and the rest goes to the grid. The owner gets the host's own use, what the guests pay (default 90% of the grid price) and grid compensation for the host's unused share only. A guest's unused share is credited on its own bill (ASSUMPTION). No battery: there is no B+C on the legal route (team decision, 2 Dec 2026). Step 08's `roi.py` accepts it on the legal route only with `--shares-source`.
+
+   ```
+   python -m step07_share_energy.fixed_shares --host-dir data\host\cep9 --neighbours-dir data\neighbours\cep9 --prices-dir data\prices --shares host=0.30,maria_espinalt=0.13,can_felipa=0.13,bombers_llevant=0.14,homes_30=0.30 --shares-source "CEP9, email from Cesar Ochoa, 27 Nov 2026" --out data\sharing\cep9_fixed
+   ```
+
+   CEP9: 88% of the solar used; 5,628 kWh of the host's share and 3,972 kWh of the guests' shares go to the grid, the same kWh as `agreed_shares.py`. Output: `fixed_share_summary.json`, in the battery agent's layout (`price_years`, `without_battery`, `monthly`), plus `allocation_method` and `shares_source`.
 
 **Checks** (in the code and the tests): beta ≥ 0, betas add up to 1 in every hour with output, used + excess = output, nobody gets more than it uses.
 

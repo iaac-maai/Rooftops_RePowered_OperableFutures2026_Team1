@@ -301,7 +301,10 @@
     });
     $('i-why').textContent = R.recommendation;
     $('i-capex').textContent = `Panels cost ${eur(R.costs.panel_capex_eur_per_kwp.value)} per kWp (${R.costs.panel_capex_eur_per_kwp.status === 'ASSUMPTION' ? 'assumption' : 'sourced'}); ${R.roi_note}`;
-    $('i-small').textContent = `${R.warnings.join(' ')} Based on the ${fmt(R.kwp, 2)} kWp plant; the ROI has not been rerun with the block-first layouts yet.`;
+    const split = R.sharing_allocation_method === 'verified_fixed_coefficients'
+      ? `Legal route: neighbours get fixed shares every hour (${R.sharing_shares_source}); a neighbour's unused share goes to the grid on its own bill. `
+      : 'Own cables: the split between host and neighbours can change every hour. ';
+    $('i-small').textContent = `${split}${R.warnings.join(' ')} Based on the ${fmt(R.kwp, 2)} kWp plant; the ROI has not been rerun with the block-first layouts yet.`;
   }
 
   // ---------- map ----------

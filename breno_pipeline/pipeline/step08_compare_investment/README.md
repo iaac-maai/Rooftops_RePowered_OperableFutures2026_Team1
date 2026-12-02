@@ -13,9 +13,9 @@ The owner pays for the panels and keeps them. The host uses what it can; that pa
 | Option | What happens to the surplus | Where its kWh and € come from |
 |---|---|---|
 | **A** grid | Sold to the grid | step 04 `host_table.csv` (self-consumed and surplus kWh per hour), priced with step 06's hourly PVPC |
-| **B** neighbours | Sold to a group of neighbours at (1 − discount) × the PVPC of each hour (default discount 10%); what they don't take goes to the grid as in A | step 07 `battery_agent_summary.json`, the "without battery" run; guests from step 07 `shortlist.csv` |
+| **B** neighbours | Sold to a group of neighbours at (1 − discount) × the PVPC of each hour (default discount 10%); what they don't take goes to the grid. **Legal route: fixed shares** every hour; only the host's unused share earns the owner compensation. **Wired: the battery agent** splits each hour | legal: step 07 `fixed_share_summary.json`; wired: step 07 `battery_agent_summary.json`, the "without battery" run. Guests from step 07 `shortlist.csv` |
 | **C** battery | A battery at the host stores it for the host's own later use (charged only from the panels); what is left goes to the grid as in A | step 06 `battery_sizing.json`, one row per battery size |
-| **B+C** both | Neighbours and a battery | step 07 `battery_agent_summary.json`, "sizing with guests" |
+| **B+C** both | Neighbours and a battery. **Wired only**: no B+C with fixed shares (team decision, 2 Dec 2026) | step 07 `battery_agent_summary.json`, "sizing with guests" |
 | **REF** CEP9 real terms | For reference only, never recommended. Each member gets a fixed share of every hour's output, given for free (CEP9: host 0.30, Maria Espinalt 0.13, Can Felipa 0.13, fire station 0.14, 30 homes 0.30 [CEP9, 27 Nov 2026]). The owner gets only the host's own share × PVPC, plus compensation for the part of that share the host doesn't use. Legal-route costs apply | step 07 `agreed_shares_summary.json` (`--agreed-dir`): the host's share; host kWh = `host_table.csv` × that share |
 
 All options use the same panels. `roi.py` simulates nothing: it reads what steps 04, 06 and 07 already worked out, and adds the money over 25 years.
@@ -26,7 +26,10 @@ All options use the same panels. `roi.py` simulates nothing: it reads what steps
 - `legal`: Spanish collective self-consumption, no cable. Extra cost: a net generation meter once [IDAE Guía Autoconsumo Colectivo], and a yearly manager fee **per member (supply point)**, because each home signs the sharing agreement. A "home" candidate with N dwellings is N members; members = host + guests. The CEP9 "30 homes" are 30 members, so CEP9 has 34. CEP9 itself pays **no** manager fee: the Barcelona Energy Agency prepares the coefficient file [CEP9, 27 Nov 2026]. Use `--manager-fee-eur-per-member 0` for that.
 - `wired`: a cable from the host to the guests. Extra cost: cable length × (cable + trench and repaving per metre), plus **one connection kit per guest building**: a block of 30 homes is one building, one kit. Cable length = `--cable-m`, or by default the sum of the guests' straight-line distances × 1.3 (**ASSUMPTION**: streets aren't straight).
 
-The legal route uses the **same hourly kWh** as the wired one: it assumes hourly sharing coefficients, so only the costs differ (**ASSUMPTION**). Comparing fixed and hourly shares is not part of this step.
+**Since 2 Dec 2026 the two routes use different kWh**, not only different costs:
+- **legal**: fixed shares every hour, from step 07 `fixed_shares.py`. `roi.py` refuses a legal run unless `--sharing-dir` holds a `fixed_share_summary.json` whose shares have a source (`allocation_method` "verified_fixed_coefficients"). The battery agent's file is refused, because its hourly split needs wires. A, B, C and REF then rest on one rule: A = host share 1, C = host share 1 plus a battery, B = the agreed shares, REF = the agreed shares given for free.
+- **wired**: the battery agent's hourly split (host first, then guests), as before.
+- Before 2 Dec 2026 the legal route used the battery agent's kWh too (**ASSUMPTION** of hourly coefficients). Those runs are kept locally in `data\roi\cep9_legal_flexible_historical` and `data\roi\cep9_legal_fee0_flexible_historical`.
 
 ## The formulas
 
@@ -54,7 +57,7 @@ Replacements: the inverter once in year 13; a battery every whole number of year
 
 **Break-evens**
 - **battery break-even price**: the installed €/kWh at which the best battery (C) has the same NPV as A (found by bisection). "None" = a battery doesn't pay even if free.
-- **max cable**: (NPV of B wired with 0 m of cable − NPV of A) ÷ (€ per metre of cable + trench). At or below 0: wires never beat selling to the grid.
+- **max cable**: (NPV of B wired with 0 m of cable − NPV of A) ÷ (€ per metre of cable + trench). At or below 0: wires never beat selling to the grid. Not given on a fixed-share (legal) run: wires would let the split change every hour, so read it from the wired run.
 
 **Recommendation**: the option with the highest NPV, in one sentence.
 
@@ -92,12 +95,13 @@ Other **ASSUMPTIONS** in `roi.py` (listed in SOURCES.md):
 
 ## How to run it
 
-From `pipeline\`, after steps 04, 06 and 07 (including `agreed_shares`) have run for the case. The commands are in `step09_publish_report/README.md`. For CEP9, the real plant on the Institut (108 panels, 58.32 kWp):
+From `pipeline\`, after steps 04, 06 and 07 (including `agreed_shares` and `fixed_shares`) have run for the case. The commands are in `step09_publish_report/README.md`. For CEP9, the real plant on the Institut (108 panels, 58.32 kWp):
 
 ```powershell
 cd C:\Users\breno\OneDrive\Desktop\Rooftops_RePowered_OperableFutures2026_Team1\breno_pipeline\pipeline
-.venv\Scripts\python.exe -m step08_compare_investment.roi --host-dir data\host\cep9 --battery-dir data\battery\cep9 --match-dir data\neighbours\cep9 --sharing-dir data\sharing\cep9 --agreed-dir data\agreed\cep9 --prices-dir data\prices --kwp 58.32 --connection legal --out data\roi\cep9_legal
-.venv\Scripts\python.exe -m step08_compare_investment.roi --host-dir data\host\cep9 --battery-dir data\battery\cep9 --match-dir data\neighbours\cep9 --sharing-dir data\sharing\cep9 --agreed-dir data\agreed\cep9 --prices-dir data\prices --kwp 58.32 --connection legal --manager-fee-eur-per-member 0 --out data\roi\cep9_legal_fee0
+.venv\Scripts\python.exe -m step07_share_energy.fixed_shares --host-dir data\host\cep9 --neighbours-dir data\neighbours\cep9 --prices-dir data\prices --shares host=0.30,maria_espinalt=0.13,can_felipa=0.13,bombers_llevant=0.14,homes_30=0.30 --shares-source "CEP9, email from Cesar Ochoa, 27 Nov 2026" --out data\sharing\cep9_fixed
+.venv\Scripts\python.exe -m step08_compare_investment.roi --host-dir data\host\cep9 --battery-dir data\battery\cep9 --match-dir data\neighbours\cep9 --sharing-dir data\sharing\cep9_fixed --agreed-dir data\agreed\cep9 --prices-dir data\prices --kwp 58.32 --connection legal --out data\roi\cep9_legal
+.venv\Scripts\python.exe -m step08_compare_investment.roi --host-dir data\host\cep9 --battery-dir data\battery\cep9 --match-dir data\neighbours\cep9 --sharing-dir data\sharing\cep9_fixed --agreed-dir data\agreed\cep9 --prices-dir data\prices --kwp 58.32 --connection legal --manager-fee-eur-per-member 0 --out data\roi\cep9_legal_fee0
 .venv\Scripts\python.exe -m step08_compare_investment.roi --host-dir data\host\cep9 --battery-dir data\battery\cep9 --match-dir data\neighbours\cep9 --sharing-dir data\sharing\cep9 --agreed-dir data\agreed\cep9 --prices-dir data\prices --kwp 58.32 --connection wired --out data\roi\cep9_wired
 ```
 
@@ -119,7 +123,7 @@ Other options:
 - `examples\roi\cep9_legal_fee0\`: legal route, no manager fee (CEP9's real case)
 - `examples\roi\cep9_wired\`
 
-Step 09 (`export_site_data.py`) puts the three runs into the website's `site_data.json` as a `roi` block; the page's "25-year return" section draws them and recomputes the NPV with a discount-rate slider.
+Step 09 (`export_site_data.py`) puts the three runs into the website's `site_data.json` as a `roi` block; the page's "25-year return" section draws them and recomputes the NPV with a discount-rate slider. To refresh only that block: `.venv\Scripts\python.exe -m step09_publish_report.update_roi --name cep9`. It also sets `roi_allocation_verified`, which the owner view needs before it shows the investment tab.
 
 ## How to read `roi_line.png`
 
@@ -131,7 +135,7 @@ Step 09 (`export_site_data.py`) puts the three runs into the website's `site_dat
 - **Dips**: replacements, such as the inverter in year 13 or a battery every few years.
 - **The highest line at the right** is the best choice.
 
-## Result for CEP9 (27 Nov 2026)
+## Result for CEP9 (27 Nov 2026; legal route rerun with fixed shares on 2 Dec 2026)
 
 **The case: the real plant on the Institut Quatre Cantons, 108 panels of 540 W, 58.32 kWp** [CEP9, 27 Nov 2026].
 - **Plant size:** the real plant is East-West ("Delta Wing", 10°, back to back). Our step 03 layout only makes south-facing rows with shade gaps. On the 577 m² usable roof it fits 85 panels (45.90 kWp, 60,920 kWh); the 4 look-alike rectangles found on 27 Nov 2026 are obstacles. So the 85-panel hourly output is scaled by 108/85 (`step03_simulate_generation/scale_panels.py`; **ASSUMPTION**: same yield per panel). That gives **77,404 kWh a year against the real 73,750 [CEP9 presentation], +5.0%**.
@@ -140,28 +144,33 @@ Step 09 (`export_site_data.py`) puts the three runs into the website's `site_dat
 
 | | A grid | B neighbours | C battery 5 kWh | B+C, 10 kWh | REF CEP9 real terms |
 |---|---|---|---|---|---|
-| Capex, legal / wired | €61,878 | €62,378 / €147,484 | €64,828 | €68,278 / €153,384 | €62,378 |
-| Year 1: own use + guests + grid | 5,689 + 0 + 1,544 | 5,689 + 2,928 + 71 | 5,888 + 0 + 1,355 | 5,764 + 2,928 + 54 | 2,184 + 0 + 338 |
+| How B shares, legal / wired | | fixed shares / battery agent | | – / battery agent | fixed shares |
+| Capex, legal / wired | €61,878 | €62,378 / €147,484 | €64,828 | – / €153,384 | €62,378 |
+| Year 1: own use + guests + grid, legal | 5,689 + 0 + 1,544 | 2,184 + 5,306 + 338 | 5,888 + 0 + 1,355 | – | 2,184 + 0 + 338 |
+| Year 1: own use + guests + grid, wired | (same) | 5,689 + 2,928 + 71 | (same) | 5,764 + 2,928 + 54 | (same) |
 | Lost to the compensation cap, year 1 | €505 | €0 | €520 | €0 | €0 |
-| **NPV, legal, manager fee €25 per member** | €19,952 | **€27,025** | €11,833 | €16,992 | −€55,870 |
-| **NPV, legal, no manager fee (CEP9's real case)** | €19,952 | **€39,005** | €11,833 | €28,972 | −€43,890 |
+| **NPV, legal, manager fee €25 per member** | **€19,952** | €15,464 | €11,833 | – | −€55,870 |
+| **NPV, legal, no manager fee (CEP9's real case)** | €19,952 | **€27,444** | €11,833 | – | −€43,890 |
 | **NPV, wired** | **€19,952** | −€46,101 | €11,833 | −€56,134 | −€55,870 |
-| ROI over 25 years, not discounted (legal €25 / no fee / wired) | 131% | 150% / 184% / 20% | 104% | 116% / 147% / 10% | −83% / −49% |
-| Simple payback (legal €25 / no fee / wired) | 9.7 y | 9.0 / 8.0 / 18.9 y | 10.3 y | 9.9 / 8.8 / 19.9 y | 78.2 / 37.9 y |
+| ROI over 25 years, not discounted (legal €25 / no fee / wired) | 131% | 117% / 151% / 20% | 104% | – / – / 10% | −83% / −49% |
+| Simple payback (legal €25 / no fee / wired) | 9.7 y | 10.2 / 9.0 / 18.9 y | 10.3 y | – / – / 19.9 y | 78.2 / 37.9 y |
 
-- **Legal, fee €25:** "Recommended: share with 4 neighbouring buildings (33 guests) through the legal route. Payback 9.0 years, NPV EUR 27,025, ROI 150% over 25 years. A battery pays only below EUR 68/kWh installed. Wires pay only if the guests are within 78 m of cable in total."
-- **Legal, no fee:** "Recommended: share with 4 neighbouring buildings (33 guests) through the legal route. Payback 8.0 years, NPV EUR 39,005, ROI 184% over 25 years." (the same two break-evens)
-- **Wired:** "Recommended: sell the surplus to the grid. Payback 9.7 years, NPV EUR 19,952, ROI 131% over 25 years." The cable is (10 + 83 + 258) m × 1.3 = 456 m, plus 4 kits (one per building). **Wired break-even: 78 m of cable in total**, so wires lose.
+With fixed shares, B's own use is the Institut's 30% share only (€2,184, as in REF), but the guests pay for almost twice as much solar as with the battery agent (€5,306 against €2,928), because each guest always gets its share instead of what the host leaves. The guests' unused shares (3,972 kWh) are credited on their own bills, not the owner's.
+
+- **Legal, fee €25:** "Recommended: sell the surplus to the grid. Payback 9.7 years, NPV EUR 19,952, ROI 131% over 25 years. A battery pays only below EUR 68/kWh installed." B is second (NPV €15,464): the €25 fee × 34 members (€850 a year) is what tips it.
+- **Legal, no fee:** "Recommended: share with 4 neighbouring buildings (33 guests) through the legal route. Payback 9.0 years, NPV EUR 27,444, ROI 151% over 25 years. A battery pays only below EUR 68/kWh installed."
+- **Wired (unchanged):** "Recommended: sell the surplus to the grid. Payback 9.7 years, NPV EUR 19,952, ROI 131% over 25 years." The cable is (10 + 83 + 258) m × 1.3 = 456 m, plus 4 kits (one per building). **Wired break-even: 78 m of cable in total**, so wires lose.
 - **What moves the answer most:**
-  - Legal, fee €25: the manager fee and the compensation price both FLIP it to A; then price change per year.
-  - Legal, no fee: only a manager fee of €50 would flip it; then the battery price and the discount rate.
+  - Legal, fee €25: the manager fee FLIPS it (to B at €0); then the compensation price and price change per year.
+  - Legal, no fee: a manager fee of €50 flips it to A; then the compensation price and the discount rate.
   - Wired: battery price, discount rate, compensation price; none flips it.
+- **Before 2 Dec 2026** the legal route used the battery agent's kWh: B €27,025 (fee €25) and €39,005 (no fee), B+C €16,992 / €28,972. That split needs wires, so those figures are historical.
 - **CEP9's real terms (REF):** the owner gets only the Institut's 30% share and gives the other 70% away, so from the owner's money alone it never pays back (NPV −€43,890 with no manager fee). The value goes to the members: about €80 a year per home (€102 with taxes) in step 07's `agreed_shares`.
 - **Easter closure (added 27 Nov 2026) changed no recommendation:**
   - The Institut uses 1,042 kWh less of its own solar, and spare solar goes from 33,111 to 34,154 kWh.
   - NPVs fall by €59-336, paybacks by at most 0.4 years (REF; the others 0.1 at most), and the wired break-even moves from 77 to 78 m.
 
-**Flag: surplus under CEP9's real split.** With the fixed split, **9,600 of 77,405 kWh (12.4%)** goes to the grid, above the ~10% we treat as "not much". The Institut alone sends 5,628 kWh of its 23,221 kWh share. CEP9 says "there isn't much production going into surplus" [CEP9, 27 Nov 2026], so **check our demand estimates when CEP9's monitoring data arrives** (requested). With our hourly sharing (option B), 1,571 kWh (2.0%) goes to the grid.
+**Flag: surplus under CEP9's real split.** With the fixed split, **9,600 of 77,405 kWh (12.4%)** goes to the grid, above the ~10% we treat as "not much". The Institut alone sends 5,628 kWh of its 23,221 kWh share. CEP9 says "there isn't much production going into surplus" [CEP9, 27 Nov 2026], so **check our demand estimates when CEP9's monitoring data arrives** (requested). With the battery agent's hourly split (wired option B), 1,571 kWh (2.0%) goes to the grid. Since 2 Dec 2026 the legal option B uses the real split, so these 9,600 kWh are in its money.
 
 **Earlier runs, kept for comparison:** what our layout fitted before the look-alike fix (97 panels, 52.38 kWp, before the member distances were fixed): legal B NPV €23,276 (fee €25) / €35,256 (no fee); wired A €19,764. In `data\roi\cep9_97_*`.
 

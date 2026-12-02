@@ -113,11 +113,39 @@ ROI_KEYS = ("capex_eur", "capex_parts", "cash_in", "cash_out", "cumulative_cash"
             "shares")
 
 
+ROI_RUNS = ("legal", "legal_fee0", "wired")     # the step 08 folders data/roi/<case>_<run> the website shows
+
+# How option B's kWh must be shared for each route before the owner view shows the investment tab:
+# legal = sourced fixed shares (step 07 fixed_shares.py), wired = the battery agent's hourly split.
+ALLOCATION_FOR_CONNECTION = {"legal": ("verified_fixed_coefficients",), "wired": ("dynamic_wired_dispatch",)}
+
+
+def roi_allocation_verified(roi):
+    """True only if every ROI run has option B's kWh shared the way its route allows (see above).
+    The owner view (owner.js) hides the investment tab otherwise."""
+    return bool(roi) and all(r.get("sharing_allocation_method") in ALLOCATION_FOR_CONNECTION.get(r["connection"], ())
+                             for r in roi.values())
+
+
+def roi_runs(dirs, name):
+    """{run name: roi block} for the step 08 folders in dirs (folders without roi_summary.json are skipped);
+    the run name is the folder name without the case name: legal, legal_fee0, wired."""
+    roi = {}
+    for rd in dirs:
+        rp = Path(rd) / "roi_summary.json"
+        if rp.exists():
+            r = json.loads(rp.read_text(encoding="utf-8"))
+            roi[Path(rd).name.removeprefix(f"{name}_")] = {**roi_block(r), "overrides": r.get("overrides", {})}
+    return roi
+
+
 def roi_block(summary):
     """Step 08's roi_summary.json -> what the website needs to redraw the line and recompute NPV with sliders:
     per option the yearly cash in and out (years 1..N), capex, NPV, ROI, paybacks and breakdown; the
     recommendation, break-evens, sensitivity, and the costs.csv rows used (value, low, high, source, status)."""
     return {"connection": summary["connection"], "kwp": summary["kwp"], "price_year": summary["price_year"],
+            "sharing_allocation_method": summary.get("sharing_allocation_method"),
+            "sharing_shares_source": summary.get("sharing_shares_source"),
             "cable_m": summary["cable_m"], "cable_m_source": summary["cable_m_source"],
             "options": {k: {kk: o[kk] for kk in ROI_KEYS if kk in o} | {"grid_lost_to_cap_eur": o["grid"]["lost_to_cap_eur"],
                                                                      "grid_rule": o["grid"]["rule"]}
@@ -386,15 +414,10 @@ def main():
               "gaps": json.loads(gaps_path.read_text(encoding="utf-8")) if gaps_path.exists() else [],
               "run_command": 'python -m step01_select_host.find_building "<address>, Barcelona" --laz-dir data\\lidar',
               "cases": site_cases()}
-    roi = {}       # one entry per step 08 run, named after its folder without the case name: legal, legal_fee0, wired
-    for rd in args.roi_dir or [d / "roi" / f"{n}_{k}" for k in ("legal", "legal_fee0", "wired")]:
-        rp = Path(rd) / "roi_summary.json"
-        if rp.exists():
-            r = json.loads(rp.read_text(encoding="utf-8"))
-            key = Path(rd).name.removeprefix(f"{n}_")
-            roi[key] = {**roi_block(r), "overrides": r.get("overrides", {})}
+    # one entry per step 08 run, named after its folder without the case name: legal, legal_fee0, wired
+    roi = roi_runs(args.roi_dir or [d / "roi" / f"{n}_{k}" for k in ROI_RUNS], n)
     data = {
-        "roi": roi,
+        "roi": roi, "roi_allocation_verified": roi_allocation_verified(roi),
         "step01": step01, "match": match, "warnings": warnings,
         "compare": {"file": args.compare_image, "caption": args.compare_caption} if args.compare_image else None,
         "meta": {"case": args.label, "address": y["building"]["query"], "refcat": y["building"]["refcat"],

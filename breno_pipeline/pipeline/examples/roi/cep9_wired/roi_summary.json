@@ -2,6 +2,8 @@
   "connection": "wired",
   "kwp": 58.32,
   "price_year": "typical",
+  "sharing_allocation_method": "dynamic_wired_dispatch",
+  "sharing_shares_source": null,
   "guest_discount": 0.1,
   "guests": [
     {
