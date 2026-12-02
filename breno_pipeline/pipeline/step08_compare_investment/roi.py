@@ -164,6 +164,7 @@ def read_inputs(host_dir, battery_dir, sharing_dir, match_dir, prices_dir, kwp, 
         inputs["C_rows"] = [_money_row(r, "battery_sizing.json") for r in bs["rows"] if r["battery_type"] == battery_type]
     if sharing_dir:
         sh = json.loads((Path(sharing_dir) / "battery_agent_summary.json").read_text(encoding="utf-8"))
+        inputs["sharing_allocation_method"] = sh.get("allocation_method", "legacy_unknown_or_dynamic")
         res = sh["price_years"][str(year)]
         inputs["B"] = _money_row(res["without_battery"], "battery_agent_summary.json")
         sizing = sh.get("sizing_with_guests") or []
@@ -185,6 +186,12 @@ def read_inputs(host_dir, battery_dir, sharing_dir, match_dir, prices_dir, kwp, 
                                "members": [{"id": k, "count": int(v.get("dwellings") or 1)} for k, v in per.items()
                                            if k != "host"]}
     return inputs
+
+
+def validate_allocation_compatibility(connection, inputs):
+    """Flexible wired dispatch cannot establish a fixed-coefficient legal ROI."""
+    if connection == 'legal' and inputs.get('B') is not None and inputs.get('sharing_allocation_method') != 'verified_fixed_coefficients':
+        raise SystemExit('Legal sharing ROI is blocked: battery-agent flows use dynamic wired dispatch, not verified fixed-coefficient allocation. Review a consistent allocation model before comparing options.')
 
 
 # ---------------------------------------------------------------- the money
@@ -612,6 +619,7 @@ def main():
     args = ap.parse_args()
     inputs = read_inputs(args.host_dir, args.battery_dir, args.sharing_dir, args.match_dir, args.prices_dir, args.kwp,
                          args.price_year, args.battery_type, args.agreed_dir)
+    validate_allocation_compatibility(args.connection, inputs)
     costs = load_costs(args.costs)
     overrides = {}
     if args.manager_fee_eur_per_member is not None:

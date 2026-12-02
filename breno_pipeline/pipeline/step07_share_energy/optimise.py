@@ -178,11 +178,13 @@ def summarise(case, seen, exhaustive, ids_meta, top=10):
 
 
 def run(host, candidates, host_latlon, prices_dir, mode="wired", max_distance=None, max_guests=MAX_GUESTS,
-        min_gain=MIN_GAIN_KWH, discount=DISCOUNT, join_rate=nb.JOIN_RATE, exclude=()):
+        min_gain=MIN_GAIN_KWH, discount=DISCOUNT, join_rate=nb.JOIN_RATE, exclude=(),
+        dataset=None, dataset_scenario="base", allow_ineligible=False):
     cfg = MODES[mode]
     reach = max_distance or cfg["reach_m"]
     scored, inside, demand = nb.shortlist(host, candidates, host_latlon, reach, n=10 ** 6, join_rate=join_rate,
-                                          exclude=exclude, margin=cfg["margin_m"], rank=cfg["rank"])
+                                          exclude=exclude, margin=cfg["margin_m"], rank=cfg["rank"],
+                                          dataset=dataset, scenario=dataset_scenario, allow_ineligible=allow_ineligible)
     sy = read_solar_year_prices(Path(prices_dir) / "prices_hourly_solar_year.csv")
     ids = [r["building_id"] for r in inside]
     if not ids:
@@ -213,6 +215,9 @@ def main():
     ap.add_argument("--guest-discount", type=float, default=DISCOUNT)
     ap.add_argument("--join-rate", type=float, default=nb.JOIN_RATE)
     ap.add_argument("--prices-dir", default="data/prices")
+    ap.add_argument("--dataset", help="contract-format hourly demand for mapped candidate IDs")
+    ap.add_argument("--dataset-scenario", default="base")
+    ap.add_argument("--allow-ineligible-demand", action="store_true", help="isolated research what-ifs only; never verified real-case sharing")
     ap.add_argument("--out", default="data/match")
     args = ap.parse_args()
     host_id = None
@@ -230,9 +235,14 @@ def main():
     else:
         Path(args.out).mkdir(parents=True, exist_ok=True)
         cands = nb.from_catastro(args.lat, args.lon, reach, Path(args.out) / "catastro_cache.json")
+    if args.dataset:
+        from step05_forecast_demand import demand_dataset as dd
+        dataset = dd.load(args.dataset)
+    else:
+        dataset = None
     scored, inside, demand, res = run(host, cands, (args.lat, args.lon), args.prices_dir, args.mode, args.max_distance,
                                       args.max_guests, args.min_gain_kwh, args.guest_discount, args.join_rate,
-                                      {host_id} if host_id else ())
+                                      {host_id} if host_id else (), dataset, args.dataset_scenario, args.allow_ineligible_demand)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     chosen = [r for r in inside if r["building_id"] in set(res["best"]["buildings"])]

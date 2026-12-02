@@ -15,6 +15,22 @@ Data (**don't edit by hand**, written by the pipeline):
 - `data/site_data.json`: everything the research view shows, and CEP9's sharing and investment for the owner view (step 09).
 - `data/buildings.json` and `data/<id>_owner.json`: the owner view's building list and each roof study in longitude/latitude (step 09 `export_owner_data.py`):
 
+The separate `data/candidate_offices.json` is a team-supplied screening
+catalogue; it is not generated roof evidence. Seven addresses have approximate
+OpenStreetMap address matches; Pallars 180 uses an ICGC address match. All have
+map pins, not surveyed parcel boundaries. Area and priority are
+the team's initial screening information, not a PV capacity or participation
+claim. Selecting any candidate shows pending analysis and never displays A160
+or CEP9 results for that candidate.
+
+The research view's **Synthetic replay** section reads `data/research_experiment.json`.
+It shows the explicitly hypothetical A160 repeated-year sharing and finance
+integration test, not verified owner results. To refresh after rerunning the
+research comparison, from `pipeline/` run
+`python -m step09_publish_report.export_research_experiment`. The exporter checks
+the research flags and input hashes and refuses stale inputs. This export does
+not publish results for other addresses or establish investment eligibility.
+
 ```
 python -m step09_publish_report.export_owner_data --id cep9 --name "Institut Quatre Cantons" --address "Carrer de Batista 1, Barcelona (Poblenou)" --kind "School · CEP9 energy community" --lat 41.404361 --lon 2.2 --data site_data.json --note "CEP9 is a real energy community: 108 panels of 540 W since 2021. Our layouts treat the roof as empty, so they can be compared with the real plant."
 python -m step09_publish_report.export_owner_data --id a160 --name "A160" --address "Carrer dels Almogàvers 160, Barcelona" --kind "Office" --lat 41.39920581 --lon 2.19309956 --yield data\pv\a160_blocks_yield.json --footprints step01_select_host\cases\a160_map.geojson --usable data\roof\a160_good_usable.geojson --note "The real roof already has panels of unknown size; here it is treated as empty. A160 is the independent test of the rules tuned on CEP9."

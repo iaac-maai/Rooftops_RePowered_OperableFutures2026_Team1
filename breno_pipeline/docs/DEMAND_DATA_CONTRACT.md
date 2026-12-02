@@ -1,5 +1,26 @@
 # Demand data contract (2 Dec 2026)
 
+## Integration update: 2 Dec — research safeguards
+
+The upstream Barcelona-fitted files have `energy_sharing_eligible=true` as an
+**assumption**, but their origin and provenance identify them as synthetic.
+The loader requires `--allow-ineligible-demand` for synthetic or simulated
+profiles regardless of that flag, solely for separately labeled research runs.
+It does not establish participant consent, physical eligibility or verified
+real-case inputs. Original upstream files and flags remain unchanged.
+
+UTC demand must cover the solar timestamps. The loader no longer silently
+shifts a UTC year or fills a missing UTC hour. PVGIS samples at a minute offset;
+pairing a sample with its containing demand hour is an approximation, not exact
+interval overlap. The optional `step04_read_host_demand.research_solar_replay`
+creates a separately labeled 2023-to-2025 weather replay for A160 research
+only; see [integration review](A160_INTEGRATION_2DEC.md). Local-clock input
+remains an approximate legacy route and requires review of daylight saving.
+
+When a matching `.provenance.json` exists, annual totals are checked against its
+`annual_assumptions` with a 0.1% tolerance. Missing provenance is reported as a
+warning, not proof that the annual total or source is verified.
+
 For whoever builds the hourly consumption dataset that fills the demand gaps. The same file feeds the pipeline's host (step 04) and guests (step 07). If it follows this page, it drops in with no code changes. Sindhuja's synthetic file `datasets/synthetic/a160_goiener/hourly_demand_scenarios.csv` (rooftops_repowered_v2) already passes as it is.
 
 ## The file
@@ -21,7 +42,7 @@ One long CSV (UTF-8, comma-separated), **one row per building, scenario and hour
 
 **Per building and scenario:**
 - 8,760 hours (8,784 in a leap year), no duplicates, no gaps, no empty or negative values.
-- Any calendar year works. The pipeline moves it onto the solar year keeping weekdays, so an office's weekend stays a weekend.
+- UTC hourly labels must cover the solar year. Cross-year replay is not automatic.
 
 ## Provenance (a separate JSON next to the CSV)
 

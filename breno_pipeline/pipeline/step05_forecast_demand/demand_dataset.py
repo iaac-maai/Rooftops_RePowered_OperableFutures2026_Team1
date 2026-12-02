@@ -21,6 +21,7 @@ energy_sharing_eligible = false are refused unless allow_ineligible is set (for 
 import argparse
 import csv
 import json
+from datetime import datetime, timedelta
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -29,10 +30,11 @@ import numpy as np
 from . import baseline_profiles as dm
 
 TIME_COLUMNS = ("timestamp_utc", "timestamp_local", "timestamp_nominal_local")
-REQUIRED = ("building_id", "demand_kwh")
+REQUIRED = ("building_id", "demand_kwh", "data_origin", "energy_sharing_eligible")
 HOURS = (8760, 8784)
 MAX_PEAK_TO_MEAN = 25.0      # an hour above this many times the yearly mean hour is flagged (ASSUMPTION: unit errors)
 TRUE = {"true", "1", "yes", "y", "t"}
+FALSE = {"false", "0", "no", "n", "f"}
 
 
 @dataclass
@@ -45,28 +47,32 @@ class Series:
     origin: str = ""
     typology: str = ""
     sharing_eligible: bool = True
+    hypothetical: bool = False
     issues: list = field(default_factory=list)
 
     @property
     def yearly_kwh(self):
-        return float(np.nansum(self.kwh)) * 8760 / max(len(self.kwh), 1)
+        return float(np.nansum(self.kwh))
 
 
 def _time_column(cols):
-    for c in TIME_COLUMNS:
-        if c in cols:
-            return c
+    found = [c for c in TIME_COLUMNS if c in cols]
+    if len(found) == 1:
+        return found[0]
+    if found:
+        raise SystemExit("Exactly one time column is required")
     raise SystemExit(f"No time column: the dataset needs one of {TIME_COLUMNS} (docs/DEMAND_DATA_CONTRACT.md)")
 
 
-def _parse_time(s):
-    s = s.strip().replace(" ", "T")
-    if s.endswith("Z"):
-        s = s[:-1]
-    if len(s) > 16 and s[16] in "+-":       # drop an explicit offset only when it is +00:00
-        if s[16:] not in ("+00:00", "+0000"):
-            raise ValueError(f"time with a non-UTC offset: {s}")
-    return s[:16]
+def _parse_time(s, utc):
+    value = datetime.fromisoformat(s.strip().replace('Z', '+00:00'))
+    if utc and (value.tzinfo is None or value.utcoffset() != timedelta(0)):
+        raise ValueError(f"UTC timestamp must include Z or a zero offset: {s}")
+    if not utc and value.tzinfo is not None:
+        raise ValueError(f"Local timestamp must be a naive clock label: {s}")
+    if value.minute or value.second or value.microsecond:
+        raise ValueError(f"Demand must use exact hour-start timestamps: {s}")
+    return value.replace(tzinfo=None).isoformat(timespec='minutes')
 
 
 def load(path):
@@ -84,30 +90,49 @@ def load(path):
             groups.setdefault(key, []).append(r)
     kind = "utc" if tcol == "timestamp_utc" else "local"
     out = {}
+    sidecar = Path(path).with_suffix('.provenance.json')
+    annual = {}
+    if sidecar.exists():
+        provenance = json.loads(sidecar.read_text(encoding='utf-8'))
+        annual = {(str(r['building_id']), str(r['scenario'])): float(r['annual_electricity_target_kwh'])
+                  for r in provenance.get('annual_assumptions', [])}
     for (bid, scen), rows in groups.items():
         issues = []
         try:
-            t = np.array([_parse_time(r[tcol]) for r in rows], dtype="datetime64[m]")
+            t = np.array([_parse_time(r[tcol], tcol == 'timestamp_utc') for r in rows], dtype="datetime64[m]")
         except ValueError as e:
             raise SystemExit(f"{path}: {bid}/{scen}: {e}")
         v = np.array([float(r["demand_kwh"]) if (r["demand_kwh"] or "").strip() else np.nan for r in rows])
         order = np.argsort(t)
         t, v = t[order], v[order]
-        eligible = {(r.get("energy_sharing_eligible") or "true").strip().lower() in TRUE for r in rows}
+        eligibility_values = {(r.get("energy_sharing_eligible") or "").strip().lower() for r in rows}
+        eligible = {value in TRUE for value in eligibility_values}
+        origins = {(r.get("data_origin") or "").strip() for r in rows}
+        hypothetical_values = {(r.get("hypothetical") or "false").strip().lower() for r in rows}
         s = Series(bid, scen, kind, t, v, origin=rows[0].get("data_origin", ""), typology=rows[0].get("source_typology", ""),
-                   sharing_eligible=eligible == {True})
+                   sharing_eligible=eligible == {True}, hypothetical=any(v in TRUE for v in hypothetical_values))
         if len(eligible) > 1:
             issues.append("energy_sharing_eligible differs between rows")
+        if not eligibility_values.issubset(TRUE | FALSE):
+            issues.append("energy_sharing_eligible must be an explicit boolean")
+        if not hypothetical_values.issubset(TRUE | FALSE) or len({v in TRUE for v in hypothetical_values}) > 1:
+            issues.append("hypothetical must be a consistent explicit boolean when present")
+        if len(origins) != 1 or not next(iter(origins)):
+            issues.append("data_origin must be present and consistent across the series")
+        elif not next(iter(origins)).upper().startswith(('MEASURED', 'SYNTHETIC', 'SIMULATED')):
+            issues.append("data_origin must identify measured, synthetic or simulated data")
+        if np.isnat(t).any():
+            issues.append("missing timestamps")
         if len(t) not in HOURS:
             issues.append(f"{len(t)} rows, expected 8,760 (or 8,784 in a leap year)")
         dup = int((np.diff(t) == np.timedelta64(0, "m")).sum())
         if dup:
             issues.append(f"{dup} duplicate hours")
-        gaps = int((np.diff(t) > np.timedelta64(60, "m")).sum())
+        gaps = int((np.diff(t) != np.timedelta64(60, "m")).sum())
         if gaps:
             issues.append(f"{gaps} gaps in the hours")
-        if np.isnan(v).any():
-            issues.append(f"{int(np.isnan(v).sum())} empty values")
+        if not np.isfinite(v).all():
+            issues.append(f"{int((~np.isfinite(v)).sum())} empty or non-finite values")
         if (v < 0).any():
             issues.append(f"{int((v < 0).sum())} negative values")
         if np.nansum(v) <= 0:
@@ -116,6 +141,14 @@ def load(path):
             issues.append(f"peak hour {np.nanmax(v):.1f} kWh is over {MAX_PEAK_TO_MEAN:g} x the mean hour: check the units")
         if tcol == "timestamp_nominal_local":
             issues.append("warning: nominal local time without summer-time handling; summer hours may be one hour off")
+        if annual:
+            target = annual.get((bid, scen))
+            if target is None or not np.isfinite(target) or target <= 0:
+                issues.append("missing or invalid annual provenance target")
+            elif abs(s.yearly_kwh - target) / target > 0.001:
+                issues.append("annual total differs from provenance target by more than 0.1%")
+        else:
+            issues.append("warning: annual total has no adjacent provenance target")
         s.issues = issues
         out[(bid, scen)] = s
     return out
@@ -135,14 +168,23 @@ def _local_times(times_utc):
 
 def hourly_for(series, solar_times_utc):
     """The series as kWh for each hour of the solar year (the times of step 03's hourly file, UTC).
-    The dataset's year is moved to the solar year keeping weekdays (an office's weekend stays a weekend), then
-    matched by month, day and hour: in UTC for timestamp_utc, on the Barcelona clock for local times.
-    Hours the dataset does not have are filled with the mean of the same weekday and hour."""
+    UTC series require matching covered UTC hours; no silent cross-year replay.
+    A PVGIS minute offset is paired to its containing hour as an approximation.
+    Legacy local-clock series retain their documented approximate mapping."""
     from step04_read_host_demand.host_table import _key, align_to_year
     bad = errors(series)
     if bad:
         raise SystemExit(f"{series.building_id}/{series.scenario}: {'; '.join(bad)} (fix the dataset first)")
     solar = np.asarray(solar_times_utc, dtype="datetime64[m]")
+    if series.time_kind == "utc":
+        # PVGIS samples at a minute offset; pairing with the containing clock
+        # hour is an explicit approximation, not exact interval overlap.
+        target_hours = solar.astype('datetime64[h]').astype('datetime64[m]')
+        positions = np.searchsorted(series.times, target_hours)
+        if (positions >= len(series.times)).any() or not np.array_equal(series.times[positions], target_hours):
+            raise SystemExit(f"{series.building_id}/{series.scenario}: UTC demand does not cover the solar timestamps. "
+                             "Cross-year calendar replay requires a separately documented research scenario; no silent shifting or filling.")
+        return series.kwh[positions]
     target = solar if series.time_kind == "utc" else _local_times(solar)
     shifted, _ = align_to_year(series.times, target[0])
     table = dict(zip(_key(shifted), series.kwh))
@@ -161,9 +203,10 @@ def demand(dataset, building_id, scenario, solar_times_utc, allow_ineligible=Fal
     s = dataset.get((building_id, scenario))
     if s is None:
         return None
-    if not s.sharing_eligible and not allow_ineligible:
-        raise SystemExit(f"{building_id}/{scenario} is marked energy_sharing_eligible = false in the dataset. "
-                         "Use it for sharing only with --allow-ineligible-demand (what-ifs and tests).")
+    if (s.hypothetical or not s.sharing_eligible or s.origin.strip().upper().startswith(('SYNTHETIC', 'SIMULATED'))) and not allow_ineligible:
+        raise SystemExit(f"{building_id}/{scenario} is ineligible or synthetic/simulated. "
+                         "Synthetic or simulated demand is restricted to explicitly labeled research what-ifs even if an upstream flag says true. "
+                         "Use --allow-ineligible-demand only for isolated research tests.")
     return hourly_for(s, solar_times_utc), f"dataset:{s.origin or 'unknown'}:{scenario}"
 
 
@@ -171,6 +214,7 @@ def report(dataset):
     """One row per building and scenario: rows, kWh a year, peak, origin, sharing flag, issues."""
     return [{"building_id": s.building_id, "scenario": s.scenario, "rows": len(s.kwh),
              "yearly_kwh": round(s.yearly_kwh), "peak_kwh": round(float(np.nanmax(s.kwh)), 2) if len(s.kwh) else None,
+             "peak_to_mean": round(float(np.nanmax(s.kwh) / np.nanmean(s.kwh)), 2) if len(s.kwh) and np.nanmean(s.kwh) > 0 else None,
              "origin": s.origin, "typology": s.typology, "sharing_eligible": s.sharing_eligible,
              "usable": not errors(s), "issues": s.issues} for s in dataset.values()]
 
@@ -185,7 +229,7 @@ def main():
     for r in rows:
         flag = "OK " if r["usable"] else "BAD"
         print(f"{flag} {r['building_id']:<14} {r['scenario']:<6} {r['rows']:>5} rows {r['yearly_kwh']:>10,} kWh/yr "
-              f"peak {r['peak_kwh']:>8} kWh  {r['origin']:<26} sharing {'yes' if r['sharing_eligible'] else 'NO'}"
+              f"peak {r['peak_kwh']:>8} kWh ratio {r['peak_to_mean']}  {r['origin']:<26} source-flag {'yes' if r['sharing_eligible'] else 'NO'}"
               + (f"  | {'; '.join(r['issues'])}" if r["issues"] else ""))
     if a.json:
         Path(a.json).write_text(json.dumps(rows, indent=1), encoding="utf-8")

@@ -44,12 +44,12 @@
           <p class="lead">Explore how much solar fits on a roof, who nearby could use it, and what it is worth over 25 years.</p>
           <div class="search-box"><label for="building-search">START WITH A BUILDING</label>
             <div class="search-input"><span aria-hidden="true">⌕</span><input id="building-search" type="search" placeholder="Search a name or address" autocomplete="off"><span class="search-hint">BCN</span></div>
-            <div class="search-results"><div class="results-label">STUDIED BUILDINGS</div>
+            <div class="search-results"><div class="results-label">STUDIED ROOFS &amp; SCREENING CANDIDATES</div>
               <div id="building-list" class="neighbour-list"></div>
               <p id="no-results" hidden>No studied building matches yet. More Barcelona roofs can be added with the pipeline.</p>
             </div>
           </div>
-          <p class="search-note">These buildings have been run through the pipeline. Searching another address does not start a new assessment.</p>
+          <p class="search-note">A160 and CEP9 have roof studies. Other offices are screening candidates; selecting one does not run an assessment.</p>
           <div class="welcome-footer"><span class="mini-sun">✳</span><span>A little more insight.<br><strong>A brighter decision.</strong></span></div>
         </div>
 
@@ -64,6 +64,8 @@
 
           <section id="view-roof" role="tabpanel" aria-labelledby="tab-roof" class="topic">
             <div class="topic-header"><div><span class="tag">ROOFTOP STUDY</span><h2>How much solar<br>fits on this roof?</h2></div><div class="sun-mark" aria-hidden="true">✳</div></div>
+            <div id="roof-pending" hidden><p class="topic-copy">This office is on the team's screening list. Its rooftop assessment has not been run yet.</p><div class="pending-card"><span class="pending-icon">◷</span><div><strong>Roof potential is not yet available</strong><p id="candidate-scale"></p><p id="candidate-priority"></p></div></div><p class="smallprint" id="candidate-location"></p><p class="smallprint">Building size and team priority are screening information, not a PV capacity estimate.</p><a id="candidate-source" class="candidate-source" target="_blank" rel="noopener noreferrer" hidden>View building source</a></div>
+            <div id="roof-ready">
             <p class="topic-copy">Tidy blocks of East-West panel pairs, laid on the flat roof read from ICGC LiDAR. Pick a layout and a panel size; the map shows every panel.</p>
             <div class="controls">
               <div class="control"><span>LAYOUT</span><div class="seg" role="group" aria-label="Layout" id="seg-option">
@@ -81,6 +83,7 @@
             </div>
             <p class="smallprint" id="roof-note"></p>
             <details class="details"><summary>How was this layout made?</summary><p id="roof-rule"></p><p>Panels are 10° East-West pairs, back to back, 0.40 m between pairs, on one shared grid along the building's long axis. Sunlight comes from a PVGIS typical year with shade from the LiDAR surface. Structural, electrical and access checks are still needed.</p><a href="research.html#roof">See every step in the research view</a></details>
+            </div>
           </section>
 
           <section id="view-sharing" role="tabpanel" aria-labelledby="tab-sharing" class="topic" hidden>
@@ -99,7 +102,7 @@
                 <div class="neighbour-heading"><span id="cand-case">THE CASE STUDY</span><strong>Proposed neighbours</strong><p id="cand-note"></p></div>
                 <div id="cand-list" class="neighbour-list"></div>
               </div>
-              <div class="pending-card"><span class="pending-icon">◷</span><div><strong>Sharing analysis is in progress</strong><p>Results will appear once demand, eligibility and agreed shares are available. Steps 04-07 (demand, neighbours, shares) have only been run for the CEP9 community so far.</p></div></div>
+              <div class="pending-card"><span class="pending-icon">◷</span><div><strong>Sharing analysis is in progress</strong><p>Results will appear once demand, eligibility and agreed shares have been reviewed for this building.</p></div></div>
               <details class="details" id="cand-model" hidden><summary>Can our demand model predict these buildings?</summary><div id="cand-fit"></div></details>
               <p class="smallprint" id="cand-small" hidden>These are research candidates, not confirmed participants. Eligibility, consent and sharing terms still need to be verified.</p>
             </div>
@@ -118,7 +121,7 @@
             <div id="invest-pending" hidden>
               <p class="topic-copy">A clear comparison of costs, savings and sharing options will live here.</p>
               <div class="comparison"><div><span>01</span><div><strong>Use your solar</strong><small>Needs the building's own demand</small></div><b>Pending</b></div><div><span>02</span><div><strong>Share with neighbours</strong><small>Needs the sharing study</small></div><b>Pending</b></div><div><span>03</span><div><strong>Add a battery</strong><small>Needs the hourly balance</small></div><b>Pending</b></div></div>
-              <div class="pending-card"><span class="pending-icon">◷</span><div><strong>Investment not worked out for this building yet</strong><p>Step 08 (25-year return) has only been run for the CEP9 community so far.</p></div></div>
+              <div class="pending-card"><span class="pending-icon">◷</span><div><strong>Investment not worked out for this building yet</strong><p>Energy, costs and sharing terms need to be reviewed before a comparison can be shown.</p></div></div>
             </div>
           </section>
         </div>

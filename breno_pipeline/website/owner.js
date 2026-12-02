@@ -89,10 +89,31 @@
     $('map-caption').textContent = `${b.name.toUpperCase()} · ${b.address.split(',').slice(-1)[0].trim().toUpperCase()}`;
     showView('roof');
     $('change-building').focus({preventScroll: true});
+    $('roof-pending').hidden = !!b.map;
+    $('roof-ready').hidden = !b.map;
+    siteData = null;
+    if (!b.map) {
+      clearMap();
+      $('map-legend').hidden = true;
+      $('candidate-scale').textContent = b.scale || 'Building scale is awaiting review.';
+      $('candidate-priority').textContent = b.priority || 'Screening status awaiting review.';
+      $('candidate-location').textContent = Number.isFinite(b.lat) && Number.isFinite(b.lon)
+        ? `Map position is an approximate ${b.coordinate_provider === 'ICGC' ? 'ICGC' : 'OpenStreetMap'} address match, not a verified parcel.`
+        : 'An address-level map location has not been verified yet.';
+      if (!Number.isFinite(b.lat) || !Number.isFinite(b.lon)) $('map-caption').textContent = `${b.name.toUpperCase()} · LOCATION TO CONFIRM`;
+      $('candidate-source').hidden = !b.source_url;
+      if (b.source_url) $('candidate-source').href = b.source_url;
+      renderSharing(); renderInvestment(); flyTo(b);
+      return;
+    }
     try {
-      current.owner = await loadJSON(`data/${b.map}`);
-      if (b.full) siteData = await loadJSON(`data/${b.full}`);
+      const owner = await loadJSON(`data/${b.map}`);
+      const details = b.full ? await loadJSON(`data/${b.full}`) : null;
+      if (!current || current.b.id !== b.id) return;
+      current.owner = owner;
+      siteData = details;
     } catch (e) {
+      if (!current || current.b.id !== b.id) return;
       $('kwp-foot').textContent = 'The rooftop study could not be loaded';
       return;
     }
@@ -171,7 +192,7 @@
     $('sharing-pending').hidden = full;
     if (!full) { renderCandidates(); return; }
     const F = siteData.facts, A = siteData.agreed;
-    $('sharing-copy').textContent = `The school uses part of its solar itself. CEP9 shares the rest with ${Object.keys(A.per_building).length - 1} members on a fixed split, given for free.`;
+    $('sharing-copy').textContent = `The reported fixed shares are applied to modelled solar and estimated demand for ${Object.keys(A.per_building).length} participant groups. The energy is given for free.`;
     $('s-used').textContent = Math.round(A.used_share * 100);
     $('s-foot').textContent = `of ${fmt(A.generated_kwh)} kWh a year, under CEP9's real split · ${fmt(A.to_grid_kwh)} kWh still go to the grid`;
     $('s-host').textContent = pct(F.host_self_share.v);
@@ -244,7 +265,10 @@
     REF: ['CEP9\'s real terms', 'Power given to members for free']};
   const CONN = {legal: 'Legal, €25 fee', legal_fee0: 'Legal, no fee', wired: 'Own cables'};
   function renderInvestment() {
-    const full = !!(current.b.full && siteData && siteData.roi);
+    // Historical ROI files can mix fixed coefficients and flexible wired
+    // dispatch. Do not show their recommendation until the energy-flow
+    // compatibility has been independently reviewed and explicitly marked.
+    const full = !!(current.b.full && siteData && siteData.roi && siteData.roi_allocation_verified === true);
     $('invest-full').hidden = !full;
     $('invest-pending').hidden = full;
     if (!full) return;
@@ -283,6 +307,14 @@
   // ---------- map ----------
   function flyTo(b) {
     if (!map) return;
+    if (!Number.isFinite(b.lat) || !Number.isFinite(b.lon)) {
+      map.flyTo({center:centre, zoom:13.3, pitch:45, bearing:-10, duration:reducedMotion ? 0 : 1000});
+      return;
+    }
+    if (!b.map) {
+      map.flyTo({center:[b.lon, b.lat], zoom:17, pitch:52, bearing:-18, duration:reducedMotion ? 0 : 1800});
+      return;
+    }
     const az = current && current.owner ? current.owner.azimuth_deg : 180;
     map.flyTo({center: [b.lon, b.lat], zoom: 18.6, pitch: 0, bearing: ((az + 180) % 360 + 360) % 360,
       duration: reducedMotion ? 0 : 1800});
@@ -336,7 +368,8 @@
       });
       // pins do not wait for the map style: they show as soon as the map exists
       for (const b of buildings) {
-        const pin = el('button', {type: 'button', class: 'map-pin', 'aria-label': `${b.name}, studied building`});
+        if (!Number.isFinite(b.lat) || !Number.isFinite(b.lon)) continue;
+        const pin = el('button', {type: 'button', class: b.map ? 'map-pin' : 'map-pin candidate-pin', 'aria-label': `${b.name}, ${b.map ? 'studied building' : 'screening candidate'}`});
         pin.addEventListener('click', () => select(b.id));
         new maplibregl.Marker({element: pin}).setLngLat([b.lon, b.lat]).addTo(map);
       }
@@ -345,8 +378,9 @@
   }
 
   // ---------- start ----------
-  loadJSON('data/buildings.json').then(d => {
-    buildings = d.buildings;
+  Promise.all([loadJSON('data/buildings.json'), loadJSON('data/candidate_offices.json').catch(() => ({buildings:[]}))]).then(([d, candidates]) => {
+    const studied = new Set(d.buildings.map(b => b.id));
+    buildings = d.buildings.concat(candidates.buildings.filter(b => !studied.has(b.id)));
     renderList();
     if (window.maplibregl) initMap();
     else {

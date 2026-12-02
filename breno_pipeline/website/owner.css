@@ -43,3 +43,7 @@
 .kind{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.1em;color:#6c8a79;background:#e9f1e7;border-radius:4px;padding:3px 7px;margin-top:8px}
 @media(max-width:900px){.map-legend{left:23px;bottom:44px}}
 @media(max-width:500px){.map-legend{display:none}.seg button{padding:6px 9px;font-size:12px}}
+/* Screening candidates are visually distinct from studied roofs. */
+.map-pin.candidate-pin { background: #4a8d75; }
+#building-list { max-height: 310px; overflow-y: auto; }
+.candidate-source { display: inline-block; margin-top: 12px; color: #356b4e; font-size: 13px; }

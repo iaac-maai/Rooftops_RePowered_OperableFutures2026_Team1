@@ -1,26 +1,34 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roofscapes (Re)Powered</title>
+<title>Research &amp; evidence | Roofscapes (Re)Powered</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Who can use a big roof's spare solar? Results of the Roofscapes (Re)Powered pipeline, with every number linked to its source.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="research-theme.css">
 </head>
 <body>
+<a class="research-skip" href="#overview">Skip to research</a>
+<header class="research-topbar">
+  <a class="research-wordmark" href="./" aria-label="Roofscapes home"><span class="research-mark">R<span>·</span></span><span>ROOFSCAPES<small>(RE)POWERED</small></span></a>
+  <span class="research-divider" aria-hidden="true"></span><span class="research-header-copy">The evidence behind the idea.</span>
+  <div class="research-header-right"><span>BARCELONA RESEARCH PROJECT</span><a href="./">Owner view <span aria-hidden="true">↗</span></a></div>
+</header>
 <div class="shell">
   <nav class="rail" aria-label="Steps">
-    <div class="brand">Roofscapes (Re)Powered<small>IAAC MaAI01 · Research Studio</small></div>
+    <div class="rail-title"><span>EXPLORE THE RESEARCH</span><strong>From roof to<br>recommendation.</strong></div>
     <ul class="steps" id="steps">
       <li><a href="#overview"><span>—</span>The service</a></li>
       <li><a href="#property"><span>01</span>Find the property</a></li>
       <li><a href="#roof"><span>02-03</span>Roof and solar</a></li>
       <li><a href="#surplus"><span>04</span>Spare power</a></li>
+      <li><a href="#synthetic-replay"><span>NEW</span>Synthetic replay</a></li>
       <li><a href="#neighbours"><span>05-08</span>Neighbours</a></li>
       <li><a href="#prices"><span>06</span>Prices</a></li>
       <li><a href="#battery"><span>06-08</span>Battery</a></li>
@@ -28,17 +36,20 @@
       <li><a href="#roi"><span>08</span>25-year return</a></li>
       <li><a href="#sources"><span>—</span>Sources</a></li>
     </ul>
+    <a class="models-nav" href="ai-models.html">Explore the AI models <span aria-hidden="true">↗</span></a>
     <p class="rail-note">Step numbers match the folders in the pipeline. Each number on this page shows where it comes from.</p>
   </nav>
 
   <main>
     <div class="wrap">
       <header class="cover">
-        <div class="stripe" aria-hidden="true"><i style="--c:var(--st-1)"></i><i style="--c:var(--st-2)"></i><i style="--c:var(--st-3)"></i><i style="--c:var(--st-4)"></i><i style="--c:var(--st-5)"></i><i style="--c:var(--st-6)"></i></div>
-        <h1>Roofscapes (Re)Powered</h1>
-        <p class="sub">A planning service for owners of big roofs: how much solar the roof makes, who nearby can use what the building does not, and what it earns. Tested on a real Barcelona roof, every number linked to its source.</p>
-        <p class="team">Breno Sader | Daria Basha | Sindhuja Davuluri</p>
-        <p class="studio">IAAC MaAI01 Research Studio 2026-27</p>
+        <div class="cover-copy"><div class="cover-kicker"><span></span> RESEARCH &amp; EVIDENCE</div>
+          <h1>See the thinking<br><em>behind the roof.</em></h1>
+          <p class="sub">Explore the data, methods and assumptions behind our Barcelona solar and energy-sharing research.</p>
+          <a class="cover-link" href="#overview">Explore the research <span aria-hidden="true">↓</span></a>
+          <p class="studio">IAAC MaAI01 · RESEARCH STUDIO 2026–27</p>
+        </div>
+        <aside class="cover-aside" aria-label="About this research"><div class="cover-sun" aria-hidden="true">✳</div><span>AN OPEN RESEARCH PROCESS</span><strong>Every number<br>has a story.</strong><p>Follow the evidence from rooftop geometry to energy and financial scenarios.</p><div class="cover-aside-foot">MEASURED <i></i> MODELLED <i></i> ASSUMED</div></aside>
       </header>
       <section id="overview">
         <span class="eyebrow">The service</span>
@@ -179,6 +190,33 @@
         </div>
       </section>
 
+      <section id="synthetic-replay">
+        <span class="eyebrow">A160 · synthetic research experiment</span>
+        <h2>Testing a sharing plan.</h2>
+        <p class="lede">Explore how a proposed group performs against the building using solar on its own.</p>
+        <div class="research-caution"><strong>Repeated-year demonstration · not a real-world prediction</strong><p>The evaluation year repeats the planning year's synthetic demand and solar. It tests the workflow, not prediction accuracy. These figures are not an investment recommendation or an agreement.</p></div>
+        <div class="card experiment-card">
+          <div class="experiment-heading"><div><span class="experiment-kicker">A160 / RESEARCH ONLY</span><h3>How does demand change the picture?</h3></div><span class="experiment-badge">SYNTHETIC</span></div>
+          <div class="seg experiment-options" role="group" aria-label="Synthetic demand scenario" id="experiment-options"></div>
+          <div id="experiment-status" class="note" role="status" aria-live="polite">Loading the research experiment…</div>
+          <div id="experiment-results" hidden>
+            <p class="experiment-participants" id="experiment-participants"></p>
+            <div class="experiment-stats">
+              <div><span>Host-only solar used</span><strong id="experiment-host"></strong><small>kWh · evaluation year</small></div>
+              <div><span>Solar used with sharing</span><strong id="experiment-sharing"></strong><small>kWh · evaluation year</small></div>
+              <div><span>Change in solar used</span><strong id="experiment-change"></strong><small>kWh · compared with host-only</small></div>
+            </div>
+            <p class="experiment-explain">The group and fixed shares are chosen using the planning year, then applied to the repeated evaluation year. The host-only option remains available, including when sharing uses less solar.</p>
+            <details class="experiment-details"><summary>Explore the hypothetical financial comparison</summary>
+              <p id="experiment-assumptions"></p>
+              <div class="experiment-finance"><div><span>Host-only NPV</span><strong id="experiment-host-npv"></strong></div><div><span>Fixed-sharing NPV</span><strong id="experiment-sharing-npv"></strong></div></div>
+              <p id="experiment-sensitivity"></p><p>No battery option is included in this comparison. Participant consent, grid eligibility and tariffs are not established.</p>
+            </details>
+          </div>
+        </div>
+        <p class="experiment-source">Source: synthetic GoiEner / Barcelona-fitted demand and hypothetical modelled A160 solar. The solar sample is paired with its containing demand hour as an approximation. <a href="data/research_experiment.json">View experiment data</a>.</p>
+      </section>
+
       <section id="neighbours">
         <span class="eyebrow" id="nb-eyebrow">Steps 05-07 · neighbours</span>
         <h2>Which buildings use the solar</h2>
@@ -297,6 +335,8 @@
         <span class="eyebrow">Step 08 · the owner's 25-year return</span>
         <h2>Grid, neighbours or a battery: what pays the owner most?</h2>
         <p class="lede">The owner pays for the panels. The host uses what it can; the options differ only in what happens to the rest: <b>A</b> sell it to the grid, <b>B</b> sell it to the neighbours at the grid price minus 10%, <b>C</b> store it in a battery for the host, <b>B+C</b> both. <b>CEP9 real terms</b> is shown for comparison: fixed shares, power given for free. Change how the guests are linked, or the discount rate, and the lines and the NPV update.</p>
+        <div class="research-caution"><strong>Historical model output · review required</strong><p>Earlier ROI figures combine allocation methods that need reconciliation. They are retained for research and are not an investment recommendation.</p></div>
+        <details class="legacy-roi"><summary>View historical ROI calculations</summary>
         <div class="card" id="roi-card">
           <div class="card-head"><h3>Money the owner has made so far, discounted</h3><span class="chip" data-kind="modelled">modelled · step 08 roi.py</span></div>
           <div class="controls">
@@ -320,6 +360,7 @@
           <div class="table-wrap"><table id="roi-sens"></table></div>
           <p class="small" id="roi-warnings"></p>
         </div>
+        </details>
       </section>
 
       <section id="sources" class="sources">
@@ -335,5 +376,6 @@
 <div class="tip" id="tip" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="app.js"></script>
+<script src="research-experiment.js"></script>
 </body>
 </html>

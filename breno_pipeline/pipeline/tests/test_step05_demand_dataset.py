@@ -49,15 +49,58 @@ def test_local_clock_hours_follow_barcelona_summer_time(tmp_path):
     assert SOLAR[jan][use[jan] == 1.0][0] == np.datetime64("2023-01-10T11:30")
 
 
-def test_a_different_year_keeps_weekdays(tmp_path):
-    # a 2025 meter year moved onto the 2023 solar year: Saturdays stay Saturdays (weekday 5)
+def test_a_different_year_is_not_silently_replayed(tmp_path):
     p = tmp_path / "d.csv"
     saturday = lambda t: (((t.astype("datetime64[D]").astype(int) + 3) % 7) == 5).astype(float)
     _write(p, _year("B3", saturday, year=2025))
-    use, _ = dd.demand(dd.load(p), "B3", "base", SOLAR)
-    _, weekday, _ = dm.local_hours(SOLAR)
-    utc_weekday = (SOLAR.astype("datetime64[D]").astype(int) + 3) % 7
-    assert use[utc_weekday == 5].mean() > 0.95 and use[utc_weekday == 2].max() == 0
+    with pytest.raises(SystemExit, match="Cross-year calendar replay"):
+        dd.demand(dd.load(p), "B3", "base", SOLAR)
+
+
+def test_same_utc_hours_spanning_new_year_are_not_shifted(tmp_path):
+    p = tmp_path / "d.csv"
+    t = np.arange(np.datetime64('2024-12-31T23:00'), np.datetime64('2025-12-31T23:00'), np.timedelta64(60, 'm'))
+    values = np.arange(len(t), dtype=float) / len(t) + 1
+    _write(p, [['base', 'B', f'{ts}Z', value, 'MEASURED', 'true'] for ts, value in zip(t.astype(str), values)])
+    data = dd.load(p)
+    np.testing.assert_array_equal(dd.hourly_for(data[('B', 'base')], t), values)
+
+
+def test_upstream_synthetic_true_still_requires_research_opt_in(tmp_path):
+    p = tmp_path / 'd.csv'
+    _write(p, _year('B', lambda t: np.ones(len(t)), origin='SYNTHETIC_GOIENER_BCN2025_FIT', eligible='true'))
+    with pytest.raises(SystemExit, match='research'):
+        dd.demand(dd.load(p), 'B', 'base', SOLAR)
+
+
+def test_provenance_total_mismatch_blocks_series(tmp_path):
+    import json
+    p = tmp_path / 'd.csv'
+    _write(p, _year('B', lambda t: np.ones(len(t))))
+    p.with_suffix('.provenance.json').write_text(json.dumps({'annual_assumptions': [
+        {'building_id': 'B', 'scenario': 'base', 'annual_electricity_target_kwh': 10000}]}))
+    series = dd.load(p)[('B', 'base')]
+    assert any('0.1%' in issue for issue in dd.errors(series))
+    with pytest.raises(SystemExit, match='provenance'):
+        dd.hourly_for(series, SOLAR)
+
+
+def test_unknown_source_and_eligibility_are_not_silently_accepted(tmp_path):
+    p = tmp_path / 'd.csv'
+    _write(p, _year('B', lambda t: np.ones(len(t)), origin='UNKNOWN', eligible='maybe'))
+    series = dd.load(p)[('B', 'base')]
+    assert any('explicit boolean' in issue for issue in dd.errors(series))
+    assert any('data_origin' in issue for issue in dd.errors(series))
+
+
+@pytest.mark.parametrize('bad_time', ['2023-01-01T00:00', '2023-01-01T00:00:00+02:00'])
+def test_utc_timestamp_requires_explicit_zero_offset(tmp_path, bad_time):
+    p = tmp_path / 'd.csv'
+    rows = _year('B', lambda t: np.ones(len(t)))
+    rows[0][2] = bad_time
+    _write(p, rows)
+    with pytest.raises(SystemExit, match='zero offset'):
+        dd.load(p)
 
 
 def test_the_checks_catch_broken_series(tmp_path):
@@ -106,6 +149,52 @@ def test_step07_uses_the_dataset_and_falls_back_for_the_rest(tmp_path):
     assert source == "proxy_school" and use.sum() == pytest.approx(50000)
     with pytest.raises(SystemExit):                                      # a hotel needs a level: no kWh per m2 source
         demand_for({"building_id": "h2", "use_type": "hotel", "floor_m2": "1000"}, SOLAR, shapes)
+
+
+def test_optimiser_passes_the_dataset_to_candidate_scoring(tmp_path, monkeypatch):
+    from step07_share_energy import optimise
+    p = tmp_path / 'd.csv'
+    _write(p, _year('HOTEL_X', lambda t: np.full(len(t), 2.0)))
+    dataset = dd.load(p)
+    prices = {'pvpc': {'typical': np.full(len(SOLAR), 0.2)}, 'spot': {'typical': np.full(len(SOLAR), 0.05)}}
+    monkeypatch.setattr(optimise, 'read_solar_year_prices', lambda path: prices)
+    host = {'times': SOLAR, 'generation_kwh': np.full(len(SOLAR), 3.),
+            'host_demand_kwh': np.ones(len(SOLAR)), 'surplus_kwh': np.full(len(SOLAR), 2.)}
+    candidate = {'building_id': 'hotel', 'dataset_id': 'HOTEL_X', 'use_type': 'hotel',
+                 'lat': '41.4', 'lon': '2.19', 'distance_m': '105'}
+    scored, _, _, _ = optimise.run(host, [candidate], (41.4, 2.19), tmp_path,
+                                    mode='legal', dataset=dataset)
+    assert scored[0]['demand_source'] == 'dataset:MEASURED:base'
+    assert scored[0]['yearly_kwh'] == 17520
+
+
+def test_legal_roi_rejects_wired_dispatch():
+    from step08_compare_investment.roi import validate_allocation_compatibility
+    with pytest.raises(SystemExit, match='dynamic wired dispatch'):
+        validate_allocation_compatibility('legal', {'B': {}, 'sharing_allocation_method': 'dynamic_wired_dispatch'})
+    validate_allocation_compatibility('wired', {'B': {}, 'sharing_allocation_method': 'dynamic_wired_dispatch'})
+    validate_allocation_compatibility('legal', {'B': None})
+
+
+def test_research_replay_preserves_solar_energy_and_aligns_explicit_clock(tmp_path, monkeypatch):
+    from step04_read_host_demand import research_solar_replay as replay
+    source, dataset = tmp_path / 'solar.csv', tmp_path / 'demand.csv'
+    with source.open('w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['time_utc', 'kwh'])
+        w.writerows((str(t), i + 1) for i, t in enumerate(SOLAR))
+    target = np.arange(np.datetime64('2024-12-31T23:00'), np.datetime64('2025-12-31T23:00'), np.timedelta64(60, 'm'))
+    _write(dataset, [['base', 'A160', f'{t}Z', 1, 'SYNTHETIC_TEST', 'false'] for t in target.astype(str)])
+    monkeypatch.setattr(replay, 'SOURCE', source)
+    monkeypatch.setattr(replay, 'DATASET', dataset)
+    monkeypatch.setattr(replay, 'DEST', tmp_path / 'research')
+    result = replay.build()
+    with result.open(newline='') as f:
+        rows = list(csv.DictReader(f))
+    assert rows[0]['time_utc'] == '2024-12-31T23:30'
+    assert float(rows[0]['kwh']) == 8760
+    assert sum(float(r['kwh']) for r in rows) == sum(range(1, 8761))
+    assert len(rows) == 8760
 
 
 def test_the_hotel_kind_behaves_like_a_hotel():

@@ -136,7 +136,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     flows, _ = run_year(gen, demand, ids, sy, "typical", battery, args.guest_discount, export_limit=limit)
     write_decisions(out / "decisions_hourly.csv", host["times"], gen, sy["pvpc"]["typical"], ids, demand, flows)
-    summary = {"battery_type": args.type, "battery_kwh": kwh, "guest_discount": args.guest_discount,
+    summary = {"allocation_method": "dynamic_wired_dispatch", "battery_type": args.type, "battery_kwh": kwh, "guest_discount": args.guest_discount,
                "buildings": ids, "sizing_with_guests": sizing_rows, "price_years": years,
                "forecast_test_2025": forecast}
     (out / "battery_agent_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
