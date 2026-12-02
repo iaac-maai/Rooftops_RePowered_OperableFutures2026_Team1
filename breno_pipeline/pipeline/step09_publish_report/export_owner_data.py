@@ -86,7 +86,8 @@ def case_neighbours(case):
     out = {"host_fit": None, "neighbours": []}
     for q in c.get("participants", []):
         fit = demand_model_fit(q.get("building_use"), q.get("current_use") or (host_use if q.get("role") == "host self-use" else None),
-                               q.get("dwellings_catastro"), q.get("dwellings_source_says"))
+                               q.get("dwellings_catastro"), q.get("dwellings_source_says"),
+                               use_type=q.get("use_type"), dwellings=q.get("dwellings"))
         if q.get("role") == "host self-use":
             out["host_fit"] = fit
             continue

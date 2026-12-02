@@ -42,7 +42,8 @@
       "refcat": "2635601DF3823F",
       "distance_m": 0,
       "source": "site file",
-      "building_use": "Office"
+      "building_use": "Office",
+      "dataset_id": "A160"
     },
     {
       "id": "nh_diagonal_poblenou",
@@ -61,7 +62,10 @@
       "source": "Sindhuja's case_study_candidates.csv",
       "building_use": "Hospitality",
       "building_use_source": "Sindhuja's datasets/inputs/case_study_candidates.csv (rooftops_repowered_v2)",
-      "rooms_source_says": 129
+      "rooms_source_says": 129,
+      "use_type": "hotel",
+      "dataset_id": "NH_POBLENOU",
+      "candidates_csv": "examples/a160_members.csv"
     },
     {
       "id": "ciutat_granada_95",
@@ -81,7 +85,11 @@
       "distance_m": 199,
       "source": "Sindhuja's case_study_candidates.csv",
       "building_use": "Residential",
-      "building_use_source": "Sindhuja's datasets/inputs/case_study_candidates.csv (rooftops_repowered_v2)"
+      "building_use_source": "Sindhuja's datasets/inputs/case_study_candidates.csv (rooftops_repowered_v2)",
+      "use_type": "home",
+      "dwellings": 18,
+      "dataset_id": "CDG95_97",
+      "candidates_csv": "examples/a160_members.csv"
     },
     {
       "id": "itaeb",
@@ -106,7 +114,10 @@
         "432583"
       ],
       "building_use": "Education",
-      "building_use_source": "Sindhuja's datasets/inputs/case_study_candidates.csv (rooftops_repowered_v2)"
+      "building_use_source": "Sindhuja's datasets/inputs/case_study_candidates.csv (rooftops_repowered_v2)",
+      "use_type": "school",
+      "dataset_id": "ITAEB",
+      "candidates_csv": "examples/a160_members.csv"
     }
   ],
   "available_data": [

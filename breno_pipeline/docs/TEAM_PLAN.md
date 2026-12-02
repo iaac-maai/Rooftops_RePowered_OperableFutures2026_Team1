@@ -28,6 +28,8 @@ git fetch sindhuja main
 
 All of this was decided the week before, but not developed yet.
 
+**Demand dataset format (for model 2):** [DEMAND_DATA_CONTRACT.md](DEMAND_DATA_CONTRACT.md). Check a file with `python -m step05_forecast_demand.demand_dataset check <file>` before sharing it.
+
 ## How the Breno pipeline relates (for the plan)
 
 - **Model 1:** steps 01-03 (`pipeline/step01_select_host` to `step03_simulate_generation`), block-first layouts calibrated on CEP9 and tested on A160 (step 03 README).

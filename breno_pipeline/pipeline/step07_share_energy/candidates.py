@@ -75,9 +75,19 @@ def fit_kwh(surplus, demand):
     return float(np.minimum(surplus, demand).sum())
 
 
-def demand_for(row, times, shapes, join_rate=JOIN_RATE):
-    """Hourly use of one candidate (dict with use_type and yearly_kwh / floor_m2 / dwellings / metered)."""
+def demand_for(row, times, shapes, join_rate=JOIN_RATE, dataset=None, scenario="base", allow_ineligible=False):
+    """Hourly use of one candidate (dict with use_type and yearly_kwh / floor_m2 / dwellings / metered).
+    With a loaded team dataset (step05 demand_dataset), a row whose dataset_id (or building_id) is in it takes its
+    hourly values as they are (no join rate: the dataset is the building's real or modelled total)."""
     kind = (row.get("use_type") or "home").lower()
+    if dataset is not None:
+        from step05_forecast_demand import demand_dataset as dd
+        hit = dd.demand(dataset, (row.get("dataset_id") or row["building_id"]).strip(), scenario, times, allow_ineligible)
+        if hit is not None:
+            return hit
+    if kind == "hotel" and not row.get("yearly_kwh") and not row.get("metered"):
+        raise SystemExit(f"{row['building_id']}: a hotel needs yearly_kwh, a meter or the dataset "
+                         "(there is no sourced kWh per m2 for hotels in step 05)")
     if row.get("metered"):
         return read_metered(row["metered"], times), "metered"
     if row.get("yearly_kwh"):
@@ -123,7 +133,8 @@ def from_catastro(host_lat, host_lon, max_distance, cache_path):
 
 
 def shortlist(host, candidates, host_latlon, max_distance=MAX_DISTANCE_M, n=SHORTLIST, join_rate=JOIN_RATE,
-              exclude=(), margin=DISTANCE_MARGIN_M, rank="distance"):
+              exclude=(), margin=DISTANCE_MARGIN_M, rank="distance", dataset=None, scenario="base",
+              allow_ineligible=False):
     """Score every candidate within reach; return (all rows, shortlisted rows, {id: hourly demand})."""
     times, surplus = host["times"], host["surplus_kwh"]
     shapes = dm.profile_shapes(times)
@@ -133,7 +144,7 @@ def shortlist(host, candidates, host_latlon, max_distance=MAX_DISTANCE_M, n=SHOR
         if row["building_id"] in exclude:
             continue
         d, how = candidate_distance(row, host_latlon)
-        use, source = demand_for(row, times, shapes, join_rate)
+        use, source = demand_for(row, times, shapes, join_rate, dataset, scenario, allow_ineligible)
         status = "tentative: within distance" if d <= reach else "out of reach"
         scored.append({**row, "distance_m": round(d), "distance_source": how, "eligible_status": status,
                        "yearly_kwh": round(float(use.sum())), "fit_kwh": round(fit_kwh(surplus, use)),
@@ -201,8 +212,17 @@ def main():
                     help="Spanish shared self-consumption rules: 500 m, 50 m margin, best fit first")
     ap.add_argument("--shortlist", type=int, default=SHORTLIST)
     ap.add_argument("--join-rate", type=float, default=JOIN_RATE)
+    ap.add_argument("--dataset", help="team demand dataset (docs/DEMAND_DATA_CONTRACT.md): candidates found in it "
+                                      "(column dataset_id, or building_id) use it; the others keep the step 05 estimate")
+    ap.add_argument("--dataset-scenario", default="base")
+    ap.add_argument("--allow-ineligible-demand", action="store_true",
+                    help="also use rows marked energy_sharing_eligible = false (what-ifs and tests only)")
     ap.add_argument("--out", default="data/neighbours")
     args = ap.parse_args()
+    dataset = None
+    if args.dataset:
+        from step05_forecast_demand import demand_dataset as dd
+        dataset = dd.load(args.dataset)
     host_id = None
     if args.host:
         from step01_select_host.find_building import find_building
@@ -221,7 +241,9 @@ def main():
         Path(args.out).mkdir(parents=True, exist_ok=True)
         candidates = from_catastro(args.lat, args.lon, args.max_distance, Path(args.out) / "catastro_cache.json")
     scored, best, demand = shortlist(host, candidates, (args.lat, args.lon), args.max_distance, args.shortlist,
-                                     args.join_rate, exclude={host_id} if host_id else (), margin=margin, rank=rank)
+                                     args.join_rate, exclude={host_id} if host_id else (), margin=margin, rank=rank,
+                                     dataset=dataset, scenario=args.dataset_scenario,
+                                     allow_ineligible=args.allow_ineligible_demand)
     write_outputs(args.out, host["times"], scored, best, demand)
     print(f"{len(scored)} candidates, {len(best)} shortlisted -> {args.out}")
     for r in best:

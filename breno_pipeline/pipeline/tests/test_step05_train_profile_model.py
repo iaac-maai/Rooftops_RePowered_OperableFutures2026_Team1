@@ -57,7 +57,9 @@ def test_learned_shapes_follow_the_data(meters, tmp_path):
     tp.run(meters / "metadata.csv", meters, tmp_path / "m")
     t = np.arange(np.datetime64("2021-01-01T00:00"), np.datetime64("2022-01-01T00:00"), np.timedelta64(1, "h"))
     sh = bp.profile_shapes(t, profile_path=None, model_dir=tmp_path / "m")
-    assert set(sh) == {"home", "shop", "office", "school"}
+    assert set(sh) == {"home", "shop", "office", "school", "hotel"}
+    assert np.allclose(sh["hotel"], sh["home"])   # no hospitality meters in this fake data: the household shape
+    assert all(np.isfinite(v).all() and abs(v.sum() - 1) < 1e-9 for v in sh.values())   # no type left as NaN
     assert abs(sh["office"].sum() - 1) < 1e-9 and (sh["office"] >= 0).all()
     hour, wd, _ = bp.local_hours(t)
     assert sh["office"][(hour == 12) & (wd < 5)].mean() > 3 * sh["office"][(hour == 3) & (wd < 5)].mean()

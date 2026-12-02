@@ -86,3 +86,9 @@ What it means:
 - **None of the three is within the tool's default 100 m wired reach** (105, 199 and 235 m). They can only share through the legal route: RD 244/2019 allows 500 m, and 5 km for PV up to 5 MW since RDL 7/2026 (`docs/SOURCES.md`).
 - **The yearly level is never measured:** it comes from floor area × kWh per m² (ASSUMPTION). Sindhuja's synthetic A160 cluster (`datasets/synthetic/a160_goiener`) uses the same GoiEner shapes scaled to literature totals, and is marked not for real-case sharing.
 - **For model 2 of the team plan** (an XGBoost partner model, `docs/TEAM_PLAN.md`), this step can supply shapes for all four types. It cannot yet supply a hotel through the pipeline, and it has no metered validation for any of them.
+
+**Update, same day: ready for the team's demand dataset.**
+- **The loader:** `demand_dataset.py` reads, checks and lines up a team dataset (format: `docs/DEMAND_DATA_CONTRACT.md`). Steps 04 and 07 take `--dataset`, `--dataset-id`, `--dataset-scenario` and `--allow-ineligible-demand`. A building not in the dataset keeps the estimate below.
+- **The hotel kind:** it uses the trained `hospitality` table when the trained tables are switched on (`DEMAND_MODEL_DIR`). Without them it uses the home shape. ASSUMPTION, based on the meters: weekday share 22:00-07:00 is 35% for hospitality and 37% for households; a weekend day uses 1.02 and 0.99 times a weekday. A hotel needs a yearly kWh, a meter or the dataset; there is no sourced kWh per m² for hotels.
+- **The A160 neighbours:** `examples/a160_members.csv` sets ITAEB as a school, the housing at 18 homes and the NH as a hotel. Their yearly kWh are the base values of Sindhuja's provenance file, with its sources in each row's note: R15 ICAEN, R16 IDAE, R17/R18 GrowSmarter.
+- **Result:** all four A160 buildings now check **ready**.

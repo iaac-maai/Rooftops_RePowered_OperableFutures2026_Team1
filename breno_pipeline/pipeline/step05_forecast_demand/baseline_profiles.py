@@ -195,7 +195,12 @@ def profile_shapes(times_utc, profile_path=PROFILE_PATH, model_dir=None):
     GoiEner-trained tables (learned_shapes); otherwise from our rules of thumb."""
     model_dir = model_dir or os.environ.get("DEMAND_MODEL_DIR")
     if model_dir:
-        return learned_shapes(times_utc, model_dir)
+        return learned_shapes(times_utc, model_dir, profile_path)
+    return rule_shapes(times_utc, profile_path)
+
+
+def rule_shapes(times_utc, profile_path=PROFILE_PATH):
+    """8760-hour shapes (each sums to 1) from our rules of thumb: home, shop, office, school and hotel."""
     home, shop = hourly_shapes(times_utc, profile_path)
     hour, weekday, month = local_hours(times_utc)
     t = np.asarray(times_utc, dtype="datetime64[D]")
@@ -206,14 +211,19 @@ def profile_shapes(times_utc, profile_path=PROFILE_PATH, model_dir=None):
     holidays = (month == 7) | (month == 8) | ((month == 12) & (day_of_month >= 23)) | ((month == 1) & (day_of_month <= 7))
     holidays |= easter_holidays(t)
     school = np.where(workday & ~holidays & (hour >= SCHOOL_OPEN[0]) & (hour < SCHOOL_OPEN[1]), 1.0, SCHOOL_CLOSED_SHARE)
-    return {"home": home, "shop": shop, "office": office / office.sum(), "school": school / school.sum()}
+    # hotel (2 Dec 2026): no rule-of-thumb shape of its own; the home shape is used, because the GoiEner meters show
+    # the two behave alike (weekday share 22:00-07:00: hospitality 35%, households 37%; weekend / weekday daily use:
+    # 1.02 and 0.99; data/models/demand_profile). ASSUMPTION until a hotel meter or the trained tables are used.
+    return {"home": home, "shop": shop, "office": office / office.sum(), "school": school / school.sum(),
+            "hotel": home}
 
 
 # GoiEner types behind our four kinds (ASSUMPTION: the closest match by activity code)
-LEARNED_TYPE = {"home": "household", "shop": "retail", "office": "office", "school": "education"}
+LEARNED_TYPE = {"home": "household", "shop": "retail", "office": "office", "school": "education",
+                "hotel": "hospitality"}   # hotel added 2 Dec 2026 (GoiEner CNAE 55-56: mostly bars, restaurants, hotels)
 
 
-def learned_shapes(times_utc, model_dir):
+def learned_shapes(times_utc, model_dir, profile_path=PROFILE_PATH):
     """8760-hour shapes (each sums to 1) from real Spanish meters instead of our rules.
 
     model_dir holds train_profile_model.py's tables: hourly_shape.csv (share of a day's use in
@@ -230,7 +240,10 @@ def learned_shapes(times_utc, model_dir):
                           "summer", "summer", "summer", "autumn", "autumn", "winter"])[month - 1]
     weekend = (weekday >= 5).astype(int)
     out = {}
+    present = set(hs.btype) & set(da.btype)
     for kind, btype in LEARNED_TYPE.items():
+        if btype not in present:
+            continue                      # a type the tables were not trained on: filled in below
         share = np.zeros(len(hour))
         level = np.ones(len(hour))
         hsb = hs[hs.btype == btype].set_index(["season", "weekend", "hour"]).share
@@ -245,6 +258,15 @@ def learned_shapes(times_utc, model_dir):
         level = np.where(np.isnan(level), np.nanmean(level), level)
         v = share * level
         out[kind] = v / v.sum()
+    # a type the tables were not trained on keeps its rule-of-thumb shape (before 2 Dec 2026 it became all NaN);
+    # a hotel without hospitality meters takes the trained household shape, as in rule_shapes
+    if "hotel" not in out and "home" in out:
+        out["hotel"] = out["home"]
+    missing = sorted(set(LEARNED_TYPE) - set(out))
+    if missing:
+        print(f"note: no trained data for {missing} in {model_dir}: their rule-of-thumb shapes are used")
+        rules = rule_shapes(times_utc, profile_path)
+        out.update({k: rules[k] for k in missing})
     return out
 
 
@@ -296,12 +318,13 @@ MODEL_REPORT = Path(__file__).resolve().parents[1] / "data" / "models" / "demand
 
 
 def demand_model_fit(building_use, current_use=None, dwellings_catastro=None, dwellings_source=None,
-                     report_path=MODEL_REPORT):
-    """Whether steps 05-07 can estimate this building's hourly demand as it stands, and why not.
-    building_use: the case list's label (e.g. 'Hospitality'); current_use: Catastro's use, which decides the
-    pipeline kind (kind_from_use). Returns {status: ready | check | not_covered, learned_type, pipeline_kind, ...}.
-    'ready' = the pipeline's kind uses the trained type that matches the use; 'check' = it would, after a fix the
-    note names; 'not_covered' = the pipeline has no kind for this use (the trained tables may still have it)."""
+                     report_path=MODEL_REPORT, use_type=None, dwellings=None):
+    """Whether steps 05-07 can estimate this building's hourly demand as configured, and why not.
+    building_use: the case list's label (e.g. 'Hospitality'); current_use: Catastro's use. use_type / dwellings: what
+    the candidate list (step 07 --candidates-csv) sets; without them the pipeline falls back on Catastro
+    (kind_from_use, Catastro's dwellings). Returns {status: ready | check | not_covered, learned_type, pipeline_kind,
+    ...}. 'ready' = the kind used is the trained type matching the use; 'check' = it would be after the fix the note
+    names; 'not_covered' = the pipeline has no kind for this use (the trained tables may still have it)."""
     use = (building_use or "").strip().lower()
     learned = USE_TO_LEARNED.get(use)
     report = json.loads(Path(report_path).read_text(encoding="utf-8")) if Path(report_path).exists() else {}
@@ -309,25 +332,26 @@ def demand_model_fit(building_use, current_use=None, dwellings_catastro=None, dw
     n = report.get("supply_points_per_type", {}).get(learned or "")
     wired = {v: k for k, v in LEARNED_TYPE.items()}
     is_home = learned == "household"
-    kind = "home" if is_home else kind_from_use(current_use)
+    kind = (use_type or "").strip().lower() or ("home" if is_home else kind_from_use(current_use))
+    homes = dwellings if dwellings is not None else dwellings_catastro
     out = {"building_use": building_use, "learned_type": learned, "trained_supply_points": n,
            "model_mae_kwh_day": per.get("model_mae_kwh_day"), "baseline_mae_kwh_day": per.get("baseline_mae_kwh_day"),
-           "wired_kind": wired.get(learned), "pipeline_kind": kind}
-    trained = f"GoiEner {learned} meters ({n} supply points; held-out error {per.get('model_mae_kwh_day')} kWh a day " \
-              f"against {per.get('baseline_mae_kwh_day')} for plain averages)" if n else ""
+           "wired_kind": wired.get(learned), "pipeline_kind": kind, "configured": bool(use_type or dwellings)}
+    trained = f"GoiEner {learned} meters ({n} supply points; held-out error {per.get('model_mae_kwh_day')} kWh a day "               f"against {per.get('baseline_mae_kwh_day')} for plain averages)" if n else "no trained table"
     if learned is None:
         return {**out, "status": "not_covered", "note": f"No demand type for '{building_use}'."}
     if learned not in wired:
         return {**out, "status": "not_covered",
-                "note": f"The trained tables have {trained}, but the pipeline has no kind that uses them: Catastro's use "
-                        f"makes this building a '{kind}'. Add a '{use}' kind with its own yearly level before sharing."}
-    if is_home and dwellings_source and dwellings_catastro != dwellings_source:
+                "note": f"The trained tables have {trained}, but the pipeline has no kind that uses them: it treats "
+                        f"this building as a '{kind}'. Add a kind with its own yearly level before sharing."}
+    if is_home and dwellings_source and homes != dwellings_source:
         return {**out, "status": "check",
                 "note": f"Covered by {trained}. Catastro lists {dwellings_catastro} dwelling(s), the source "
-                        f"{dwellings_source}: set the dwellings to {dwellings_source} before running."}
-    if not is_home and kind != wired[learned]:
+                        f"{dwellings_source}: set dwellings = {dwellings_source} in the candidate list."}
+    if kind != wired[learned]:
         return {**out, "status": "check",
-                "note": f"Covered by {trained}, but Catastro's use ('{current_use}') makes this building a '{kind}': "
-                        f"set its type to '{wired[learned]}' (data/building_types.csv) before running."}
-    return {**out, "status": "ready", "note": f"Covered by {trained}. The yearly level comes from floor area "
-                                              f"(kWh per m2, ASSUMPTION), not a meter."}
+                "note": f"Covered by {trained}, but without a use_type the pipeline treats this building as a "
+                        f"'{kind}' (Catastro use: {current_use or 'none'}): set use_type = '{wired[learned]}' in the "
+                        f"candidate list."}
+    level = "The yearly level comes from the candidate list or the team dataset" if out["configured"] else         "The yearly level comes from floor area (kWh per m2, ASSUMPTION)"
+    return {**out, "status": "ready", "note": f"Covered by {trained}. {level}, not a meter."}

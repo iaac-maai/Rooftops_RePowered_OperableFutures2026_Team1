@@ -4,7 +4,9 @@ This is the roadmap's Week 1 gate: host PV + host load in one 8,760-hour table.
 
     surplus[h] = max(0, G[h] - D[host,h])
 
-Host demand comes from one of two places (the source is written in every row):
+Host demand comes from one of three places (the source is written in every row):
+- dataset (since 2 Dec 2026): the team's demand dataset (docs/DEMAND_DATA_CONTRACT.md), with --dataset,
+  --dataset-id and --dataset-scenario; checked and lined up by step05 demand_dataset.py.
 - metered (best): a CSV with a time column and a kWh column, any interval (15 min from
   UPC SIRENA, hourly from Datadis), times in UTC. It is added up per hour and matched to
   the solar year by month, day and hour.
@@ -162,9 +164,19 @@ MODEL_VERSION = "v2-steps02-03"
 
 
 def run(solar_csv, out_dir, metered=None, host_kind="office", host_floor_m2=None, building_id="host",
-        irradiance_source="PVGIS TMY"):
+        irradiance_source="PVGIS TMY", dataset=None, dataset_id=None, dataset_scenario="base", allow_ineligible=False):
     times, solar = read_hourly(solar_csv)
-    if metered:
+    from_dataset = None
+    if dataset:
+        from step05_forecast_demand import demand_dataset as dd
+        loaded = dd.load(dataset) if isinstance(dataset, (str, Path)) else dataset
+        from_dataset = dd.demand(loaded, dataset_id or building_id, dataset_scenario, times, allow_ineligible)
+        if from_dataset is None:
+            print(f"{dataset_id or building_id}/{dataset_scenario} is not in the dataset: using the meter or the proxy")
+    if from_dataset is not None:
+        host_use, source = from_dataset
+        flag = "ok" if source.startswith("dataset:MEASURED") else "synthetic"
+    elif metered:
         host_use, source, flag = read_metered(metered, times), "metered", "ok"
     elif host_floor_m2:
         host_use, source, flag = predicted_use(times, host_kind, host_floor_m2), f"proxy_{host_kind}", "assumed"
@@ -181,6 +193,7 @@ def run(solar_csv, out_dir, metered=None, host_kind="office", host_floor_m2=None
     _write(out_dir / "host_table.csv", ["timestamp_utc", "generation_kwh", "host_demand_kwh", "self_consumed_kwh", "surplus_kwh"],
            ([s] + [round(float(v), 4) for v in row] for s, row in zip(stamps, zip(solar, host_use, self_used, surplus))))
     summary = {"building_id": building_id, "solar_file": str(solar_csv), "demand_source": source,
+               "dataset_file": str(dataset) if dataset and from_dataset is not None else None,
                "metered_file": str(metered) if metered else None,
                **summarise(times, solar, host_use, self_used, surplus)}
     (out_dir / "host_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -213,13 +226,20 @@ def main():
     ap = argparse.ArgumentParser(description="Step 04: host demand + solar in one 8,760-hour table")
     ap.add_argument("--solar", required=True, help="step 03's <name>_hourly.csv for the host roof")
     ap.add_argument("--metered", help="the host's meter export (CSV with a time column and a kWh column, UTC)")
-    ap.add_argument("--host-kind", default="office", choices=["office", "school", "shop"],
+    ap.add_argument("--dataset", help="team demand dataset (docs/DEMAND_DATA_CONTRACT.md); used when it has the host")
+    ap.add_argument("--dataset-id", help="the host's building_id in the dataset (default: --building-id)")
+    ap.add_argument("--dataset-scenario", default="base", help="scenario in the dataset (default base)")
+    ap.add_argument("--allow-ineligible-demand", action="store_true",
+                    help="also use rows marked energy_sharing_eligible = false (what-ifs and tests only)")
+    ap.add_argument("--host-kind", default="office", choices=["office", "school", "shop", "hotel"],
                     help="proxy profile when there is no meter")
     ap.add_argument("--host-floor-m2", type=float, help="the host's floor area, for the proxy profile")
     ap.add_argument("--building-id", default="host", help="cadastral id or a short name")
     ap.add_argument("--out", default="data/host", help="output folder")
     args = ap.parse_args()
-    s = run(args.solar, args.out, args.metered, args.host_kind, args.host_floor_m2, args.building_id)
+    s = run(args.solar, args.out, args.metered, args.host_kind, args.host_floor_m2, args.building_id,
+            dataset=args.dataset, dataset_id=args.dataset_id, dataset_scenario=args.dataset_scenario,
+            allow_ineligible=args.allow_ineligible_demand)
     print(json.dumps(s, indent=2))
     print(f"-> {args.out}")
 
