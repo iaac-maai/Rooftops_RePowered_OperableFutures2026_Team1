@@ -1,9 +1,26 @@
 # Website
 
-The results page for the tool: one page, one section per question, every number tagged *measured*, *modelled* or *assumption* with its source.
+Two pages, plain HTML, CSS and JavaScript, no build step:
 
-- `index.html`, `styles.css`, `app.js`: the page. Plain HTML, CSS and JavaScript, no build step. Charts are drawn as SVG by `app.js`.
-- `data/site_data.json`: everything the page shows. **Don't edit it by hand.** It is written by the pipeline.
+- **Owner view, `index.html`** (since 2 Dec 2026, the home page). The organisation, design and user journey follow Sindhuja's `web2` interface in the integrated repository [SindhujaDavuluri-IAAC/rooftops_repowered_v2](https://github.com/SindhujaDavuluri-IAAC/rooftops_repowered_v2) (`ui/web2`, commit 402d2dc):
+  - a 3D Barcelona map (MapLibre GL + OpenFreeMap, OpenStreetMap data) on the left;
+  - on the right, a search over the studied buildings;
+  - for the chosen building, three tabs: **Roof potential** (layout and panel switches, totals, months, the real plant where known; every panel drawn on the map), **Sharing** and **Investment**.
+  - A building with only a roof study (A160) shows sharing and investment as pending, as in `web2`.
+  - Files: `owner.css` (Sindhuja's `web2/style.css`, copied, image path made relative, additions at the end), `owner.js` (tab, search and map behaviour as in `web2/app.js`; content from this pipeline), `assets/neighbourhood.jpg` (from her `ui/assets`, the map background).
+  - Deep links: `index.html?building=cep9&tab=sharing`.
+- **Research view, `research.html`** (the earlier results page): one section per question, every number tagged *measured*, *modelled* or *assumption* with its source. Files `styles.css`, `app.js`.
+
+Data (**don't edit by hand**, written by the pipeline):
+- `data/site_data.json`: everything the research view shows, and CEP9's sharing and investment for the owner view (step 09).
+- `data/buildings.json` and `data/<id>_owner.json`: the owner view's building list and each roof study in longitude/latitude (step 09 `export_owner_data.py`):
+
+```
+python -m step09_publish_report.export_owner_data --id cep9 --name "Institut Quatre Cantons" --address "Carrer de Batista 1, Barcelona (Poblenou)" --kind "School · CEP9 energy community" --lat 41.404361 --lon 2.2 --data site_data.json --note "CEP9 is a real energy community: 108 panels of 540 W since 2021. Our layouts treat the roof as empty, so they can be compared with the real plant."
+python -m step09_publish_report.export_owner_data --id a160 --name "A160" --address "Carrer dels Almogàvers 160, Barcelona" --kind "Office" --lat 41.39920581 --lon 2.19309956 --yield data\pv\a160_blocks_yield.json --footprints step01_select_host\cases\a160_map.geojson --usable data\roof\a160_good_usable.geojson --note "The real roof already has panels of unknown size; here it is treated as empty. A160 is the independent test of the rules tuned on CEP9."
+```
+
+The map needs internet (MapLibre from unpkg, tiles from OpenFreeMap) and WebGL. Without them the page still works and says the map is unavailable. Searching an address only filters the studied buildings; it does not start an assessment.
 
 ## Update the numbers
 
@@ -43,7 +60,7 @@ Why these values (all ASSUMPTIONS unless marked):
   `python -m step03_simulate_generation.shade_yield --lat 41.404361 --lon 2.2 --laz-dir data\lidar --usable data\roof\cep9_yellow_good_usable.geojson --panel cep9_540 --compare-wp 420,540 --layout neat --orient eastwest --out data\pv\cep9_institut_blocks`
   `python -c "from step09_publish_report.update_roof import refresh_actual_blocks; refresh_actual_blocks('examples/cep9_actual.json', 'data/roof/cep9_real_blocks_reference.geojson', 'yellow')"`
   `python -m step09_publish_report.update_roof --yield data\pv\cep9_institut_blocks_yield.json --actual examples\cep9_actual.json --chosen neat --label "CEP9, Institut Quatre Cantons roof" --footprints step01_select_host\cases\cep9_map.geojson --usable data\roof\cep9_yellow_good_usable.geojson --below-note "..." --rule-run "Rules of 30 Nov morning (67b0f59), East-West=data\pv\blind_check\institut_old_yield.json" --rule-run "Fill first, then keep (2183f5f)=data\pv\cep9_institut_ew_new_yield.json" --rule-run "Block-first (now)=data\pv\cep9_institut_blocks_yield.json" --rule-note "..."`
-- **Where the live page comes from.** The published page is https://brenosouzasader-arch.github.io/research_studio_team_1_V2/. It is built by the GitHub Actions workflow `.github/workflows/pages.yml` of Breno's repository `brenosouzasader-arch/research_studio_team_1_V2`, from its `website/` folder, every time its `main` changes. Pushing `Breno-Pipeline` in the group repo does NOT change it. To publish, copy this folder's `index.html`, `app.js`, `styles.css` and `data\` into that repo's `website\` and push its `main`.
+- **Where the live page comes from.** The published page is https://brenosouzasader-arch.github.io/research_studio_team_1_V2/. It is built by the GitHub Actions workflow `.github/workflows/pages.yml` of Breno's repository `brenosouzasader-arch/research_studio_team_1_V2`, from its `website/` folder, every time its `main` changes. Pushing `Breno-Pipeline` in the group repo does NOT change it. To publish, copy this whole folder (`index.html`, `owner.css`, `owner.js`, `assets\`, `research.html`, `app.js`, `styles.css`, `data\`) into that repo's `website\` and push its `main`.
 - **New section "25-year return" (step 08):** the owner's money over 25 years for A grid, B neighbours, C battery, B+C, and CEP9's real terms. It has a choice of how the guests are linked (legal with a €25 fee, legal with no fee, wired), a discount-rate slider (the page re-discounts the yearly cash that `roi.py` wrote, with the same formula), a table, the break-evens and the "what moves the answer" table. It reads the `roi` block of `site_data.json`.
 
 
@@ -56,7 +73,7 @@ cd website
 python -m http.server 8000
 ```
 
-Open http://localhost:8000. (Opening `index.html` by double-click doesn't work, because the browser won't load the data file that way.)
+Open http://localhost:8000 for the owner view and http://localhost:8000/research.html for the research view. (Opening the files by double-click doesn't work, because the browser won't load the data files that way.)
 
 ## Online
 

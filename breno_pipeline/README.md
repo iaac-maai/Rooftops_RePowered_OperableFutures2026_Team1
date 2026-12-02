@@ -10,6 +10,8 @@ By default the tool assumes the guests are wired directly to the host, so it wor
 
 Every number has a source in [docs/SOURCES.md](docs/SOURCES.md), or is marked **ASSUMPTION** in the code.
 
+**Team plan and work update (2 Dec 2026):** [docs/TEAM_PLAN.md](docs/TEAM_PLAN.md), with the link to the tentative plan on the team drive ([Google Doc](https://docs.google.com/document/d/1NuF__tfc-JCplBe91tzCI3PzIlmbBrE_/edit?usp=drive_link&ouid=111962586964042662057&rtpof=true&sd=true)). **Integrated repository** (all models and the UI, by Sindhuja): [SindhujaDavuluri-IAAC/rooftops_repowered_v2](https://github.com/SindhujaDavuluri-IAAC/rooftops_repowered_v2), linked here as the fetch-only git remote `sindhuja`. The website's owner view follows its `ui/web2` design.
+
 V1 (the Eixample co-investment version) stays in [research_studio_team_1](https://github.com/iaac-maai/research_studio_team_1). This repository only has the V1 code that the new tool uses, plus the new steps. [WHAT_CAME_FROM_V1.md](WHAT_CAME_FROM_V1.md) lists every file.
 
 ## Folders
@@ -28,7 +30,7 @@ breno_pipeline/                       (inside the group repo Rooftops_RePowered_
 │   ├── step09_publish_report/        one data file for the website                        (new)
 │   ├── tests/                        offline tests for every step
 │   └── examples/                     CEP9 Institut example roof and its real neighbours, for the offline tests and demo
-├── website/                          the results page (GitHub Pages)
+├── website/                          owner view (index.html, design of the integrated repo's ui/web2) + research view (research.html)
 ├── sites/                            one settings file per candidate test site (Poblenou, UPC)
 └── docs/SOURCES.md                   every source, and what each one backs up
 ```
