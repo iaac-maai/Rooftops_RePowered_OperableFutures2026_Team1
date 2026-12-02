@@ -41,7 +41,8 @@
       "address": "Carrer dels Almogàvers 160, Barcelona",
       "refcat": "2635601DF3823F",
       "distance_m": 0,
-      "source": "site file"
+      "source": "site file",
+      "building_use": "Office"
     },
     {
       "id": "nh_diagonal_poblenou",
@@ -57,7 +58,10 @@
       "floors_above_ground": 8,
       "footprint_m2": 1085.0,
       "distance_m": 105,
-      "source": "Sindhuja's case_study_candidates.csv"
+      "source": "Sindhuja's case_study_candidates.csv",
+      "building_use": "Hospitality",
+      "building_use_source": "Sindhuja's datasets/inputs/case_study_candidates.csv (rooftops_repowered_v2)",
+      "rooms_source_says": 129
     },
     {
       "id": "ciutat_granada_95",
@@ -75,7 +79,9 @@
       "dwellings_catastro": 1,
       "dwellings_source_says": 18,
       "distance_m": 199,
-      "source": "Sindhuja's case_study_candidates.csv"
+      "source": "Sindhuja's case_study_candidates.csv",
+      "building_use": "Residential",
+      "building_use_source": "Sindhuja's datasets/inputs/case_study_candidates.csv (rooftops_repowered_v2)"
     },
     {
       "id": "itaeb",
@@ -98,7 +104,9 @@
       "flat_share": 0.751,
       "lidar_sheets": [
         "432583"
-      ]
+      ],
+      "building_use": "Education",
+      "building_use_source": "Sindhuja's datasets/inputs/case_study_candidates.csv (rooftops_repowered_v2)"
     }
   ],
   "available_data": [

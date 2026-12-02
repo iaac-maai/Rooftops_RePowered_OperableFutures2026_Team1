@@ -95,7 +95,13 @@
             </div>
             <div id="sharing-pending" hidden>
               <p class="topic-copy">Could solar this building does not use help nearby buildings? That needs the building's own demand and its neighbours'.</p>
-              <div class="pending-card"><span class="pending-icon">◷</span><div><strong>Sharing analysis not run for this building yet</strong><p>Steps 04-07 of the pipeline (demand, neighbours, shares) have only been run for the CEP9 community so far.</p></div></div>
+              <div id="cand-box" hidden>
+                <div class="neighbour-heading"><span id="cand-case">THE CASE STUDY</span><strong>Proposed neighbours</strong><p id="cand-note"></p></div>
+                <div id="cand-list" class="neighbour-list"></div>
+              </div>
+              <div class="pending-card"><span class="pending-icon">◷</span><div><strong>Sharing analysis is in progress</strong><p>Results will appear once demand, eligibility and agreed shares are available. Steps 04-07 (demand, neighbours, shares) have only been run for the CEP9 community so far.</p></div></div>
+              <details class="details" id="cand-model" hidden><summary>Can our demand model predict these buildings?</summary><div id="cand-fit"></div></details>
+              <p class="smallprint" id="cand-small" hidden>These are research candidates, not confirmed participants. Eligibility, consent and sharing terms still need to be verified.</p>
             </div>
           </section>
 

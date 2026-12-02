@@ -284,3 +284,50 @@ def to_row(b):
     d = asdict(b)
     d["yearly_kwh"] = b.yearly_kwh
     return d
+
+
+# ---- does our demand model cover a candidate building? (2 Dec 2026) ----------------------------------------
+# The use labels of the integrated repo's case lists (Education, Residential, Office, Hospitality, Retail) -> the
+# GoiEner type the trained tables would need, and the pipeline kind that uses it.
+USE_TO_LEARNED = {"education": "education", "school": "education", "residential": "household", "home": "household",
+                  "office": "office", "retail": "retail", "shop": "retail", "hospitality": "hospitality",
+                  "hotel": "hospitality"}
+MODEL_REPORT = Path(__file__).resolve().parents[1] / "data" / "models" / "demand_profile" / "report.json"
+
+
+def demand_model_fit(building_use, current_use=None, dwellings_catastro=None, dwellings_source=None,
+                     report_path=MODEL_REPORT):
+    """Whether steps 05-07 can estimate this building's hourly demand as it stands, and why not.
+    building_use: the case list's label (e.g. 'Hospitality'); current_use: Catastro's use, which decides the
+    pipeline kind (kind_from_use). Returns {status: ready | check | not_covered, learned_type, pipeline_kind, ...}.
+    'ready' = the pipeline's kind uses the trained type that matches the use; 'check' = it would, after a fix the
+    note names; 'not_covered' = the pipeline has no kind for this use (the trained tables may still have it)."""
+    use = (building_use or "").strip().lower()
+    learned = USE_TO_LEARNED.get(use)
+    report = json.loads(Path(report_path).read_text(encoding="utf-8")) if Path(report_path).exists() else {}
+    per = report.get("per_type", {}).get(learned or "", {})
+    n = report.get("supply_points_per_type", {}).get(learned or "")
+    wired = {v: k for k, v in LEARNED_TYPE.items()}
+    is_home = learned == "household"
+    kind = "home" if is_home else kind_from_use(current_use)
+    out = {"building_use": building_use, "learned_type": learned, "trained_supply_points": n,
+           "model_mae_kwh_day": per.get("model_mae_kwh_day"), "baseline_mae_kwh_day": per.get("baseline_mae_kwh_day"),
+           "wired_kind": wired.get(learned), "pipeline_kind": kind}
+    trained = f"GoiEner {learned} meters ({n} supply points; held-out error {per.get('model_mae_kwh_day')} kWh a day " \
+              f"against {per.get('baseline_mae_kwh_day')} for plain averages)" if n else ""
+    if learned is None:
+        return {**out, "status": "not_covered", "note": f"No demand type for '{building_use}'."}
+    if learned not in wired:
+        return {**out, "status": "not_covered",
+                "note": f"The trained tables have {trained}, but the pipeline has no kind that uses them: Catastro's use "
+                        f"makes this building a '{kind}'. Add a '{use}' kind with its own yearly level before sharing."}
+    if is_home and dwellings_source and dwellings_catastro != dwellings_source:
+        return {**out, "status": "check",
+                "note": f"Covered by {trained}. Catastro lists {dwellings_catastro} dwelling(s), the source "
+                        f"{dwellings_source}: set the dwellings to {dwellings_source} before running."}
+    if not is_home and kind != wired[learned]:
+        return {**out, "status": "check",
+                "note": f"Covered by {trained}, but Catastro's use ('{current_use}') makes this building a '{kind}': "
+                        f"set its type to '{wired[learned]}' (data/building_types.csv) before running."}
+    return {**out, "status": "ready", "note": f"Covered by {trained}. The yearly level comes from floor area "
+                                              f"(kWh per m2, ASSUMPTION), not a meter."}

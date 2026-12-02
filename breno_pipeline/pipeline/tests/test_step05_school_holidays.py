@@ -24,3 +24,22 @@ def test_school_shape_is_closed_at_easter():
     # Wednesday 11:00 UTC (13:00 local): open on 29 March, closed in Easter week (5 April)
     assert at("2023-04-05T11:30") < 0.2 * at("2023-03-29T11:30")
     assert at("2023-04-12T11:30") == at("2023-03-29T11:30")        # open again the week after
+
+
+def test_demand_model_fit_names_what_blocks_each_building(tmp_path):
+    # the A160 cluster (2 Dec 2026): a hotel is not covered (no hospitality kind), a school with no Catastro use and
+    # housing with the wrong dwelling count need a fix first, an office with Catastro's office use is ready
+    import json
+    from step05_forecast_demand.baseline_profiles import demand_model_fit
+    rep = tmp_path / "report.json"
+    rep.write_text(json.dumps({"per_type": {t: {"model_mae_kwh_day": 1.0, "baseline_mae_kwh_day": 2.0}
+                                            for t in ("office", "education", "household", "hospitality")},
+                               "supply_points_per_type": {"office": 5, "education": 5, "household": 5, "hospitality": 5}}))
+    assert demand_model_fit("Office", "4_1_office", report_path=rep)["status"] == "ready"
+    hotel = demand_model_fit("Hospitality", "4_2_retail", report_path=rep)
+    assert hotel["status"] == "not_covered" and hotel["pipeline_kind"] == "shop" and hotel["learned_type"] == "hospitality"
+    school = demand_model_fit("Education", None, report_path=rep)
+    assert school["status"] == "check" and school["pipeline_kind"] == "shop" and "school" in school["note"]
+    homes = demand_model_fit("Residential", "1_residential", dwellings_catastro=1, dwellings_source=18, report_path=rep)
+    assert homes["status"] == "check" and "18" in homes["note"]
+    assert demand_model_fit("Residential", "1_residential", 18, 18, report_path=rep)["status"] == "ready"

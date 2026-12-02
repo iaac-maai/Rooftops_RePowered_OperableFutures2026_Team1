@@ -65,3 +65,24 @@ Run on Breno's laptop; tables are saved in `examples/demand_model/` (`daily_aver
 - **Effect on CEP9** (guests only; the host's own use is read from step 04's file): wired, 98.6% -> 99.9% of the solar used; legal, 93.9% -> 96.9%. Money moves by under 2% for the owner. The conclusion that the four members absorb almost all of the roof does not depend on which shapes we use.
 
 **School holidays in the rule-based shape (27 Nov 2026):** schools are closed in July and August, 23 December-7 January and, new, at Easter: Monday of Holy Week to Easter Monday (`baseline_profiles.easter_holidays`; 2023: 3-10 April, as in the Catalan school calendar, Ordre EDU/113/2022). The yearly total stays the same; it is spread over fewer open days. On CEP9 this moves 1,042 kWh a year from the Institut's own use to spare solar and changes no step 08 recommendation.
+
+## Can the model predict the A160 neighbours? (2 Dec 2026)
+
+The A160 case study proposes three neighbours (Sindhuja's `datasets/inputs/case_study_candidates.csv`, now also in `step01_select_host/cases/a160.json` with their use). `baseline_profiles.demand_model_fit` checks each building against the pipeline as it really runs. The owner view of the website shows the result in A160's sharing tab:
+
+| Building | Use | Distance | Trained GoiEner type (held-out error, kWh a day: model / plain averages) | What the pipeline does today | Verdict |
+|---|---|---|---|---|---|
+| A160 (host) | Office | 0 m | office, 252 meters (12.5 / 26.3) | Catastro 4_1_office → office | **ready** |
+| NH Barcelona Diagonal Poblenou (129 rooms) | Hospitality | 105 m | hospitality, 180 meters (20.1 / 31.6) | Catastro 4_2_retail → **shop** (open 9:00-20:00, Monday-Saturday) | **not covered** |
+| Municipal social-rent housing | Residential | 199 m | household, 504 meters (4.8 / 5.9) | home, but Catastro lists **1 dwelling**, the source 18 | **fix first** |
+| Institut ITAEB | Education | 235 m | education, 168 meters (35.1 / 65.6) | Catastro has **no building** on the plot (no use) → **shop** | **fix first** |
+
+What it means:
+- **The trained tables cover all four building types**, but the pipeline only wires four kinds to them: home, shop, office and school (`LEARNED_TYPE`).
+- **The hotel is the real gap.** As a "shop" it would use 0.64 as much on a weekend day as on a weekday. The GoiEner hospitality meters show 1.02, and weekends are exactly when the office host has the most spare solar.
+  - To cover it, add a "hospitality" kind: its shape is the trained `hospitality` table, plus a yearly level (kWh per room or per m²) that needs a source.
+  - GoiEner hospitality (CNAE 55-56) is mostly small Basque bars, restaurants and hotels, not a 129-room city hotel. Even then the shape is an approximation.
+- **The housing and the school need one input each:** 18 dwellings, and the type "school" in `data/building_types.csv`.
+- **None of the three is within the tool's default 100 m wired reach** (105, 199 and 235 m). They can only share through the legal route: RD 244/2019 allows 500 m, and 5 km for PV up to 5 MW since RDL 7/2026 (`docs/SOURCES.md`).
+- **The yearly level is never measured:** it comes from floor area × kWh per m² (ASSUMPTION). Sindhuja's synthetic A160 cluster (`datasets/synthetic/a160_goiener`) uses the same GoiEner shapes scaled to literature totals, and is marked not for real-case sharing.
+- **For model 2 of the team plan** (an XGBoost partner model, `docs/TEAM_PLAN.md`), this step can supply shapes for all four types. It cannot yet supply a hotel through the pipeline, and it has no metered validation for any of them.

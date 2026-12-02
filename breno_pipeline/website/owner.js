@@ -169,7 +169,7 @@
     const full = !!(current.b.full && siteData && siteData.agreed);
     $('sharing-full').hidden = !full;
     $('sharing-pending').hidden = full;
-    if (!full) return;
+    if (!full) { renderCandidates(); return; }
     const F = siteData.facts, A = siteData.agreed;
     $('sharing-copy').textContent = `The school uses part of its solar itself. CEP9 shares the rest with ${Object.keys(A.per_building).length - 1} members on a fixed split, given for free.`;
     $('s-used').textContent = Math.round(A.used_share * 100);
@@ -201,6 +201,41 @@
     $('s-small').textContent = `Building use is the 2018 average for each type of Barcelona municipal building, not each meter. ` +
       `With the best possible matching (our tool, step 07) ${pct(F.shared_used_share.v)} of the solar would be used nearby. ` +
       `These figures come from the earlier ${fmt(siteData.facts.kwp.v, 2)} kWp run; they will be updated once CEP9 confirms 108 or 130 panels.`;
+  }
+
+  // candidate neighbours of a building whose sharing study is not run yet (A160), as in web2's case-study list,
+  // each with whether our demand model covers it (step05 baseline_profiles.demand_model_fit)
+  const FIT = {ready: ['Demand model ready', '#2f7a52'], check: ['Demand model: fix first', '#b07d1f'],
+    not_covered: ['Demand model: not covered', '#b0442f']};
+  function renderCandidates() {
+    const o = current.owner, n = (o && o.neighbours) || [];
+    $('cand-box').hidden = $('cand-model').hidden = $('cand-small').hidden = !n.length;
+    if (!n.length) return;
+    $('cand-case').textContent = `THE ${current.b.name.toUpperCase()} CASE STUDY`;
+    $('cand-note').textContent = `${n.length} nearby buildings selected for the research scenario, ${fmt(Math.min(...n.map(x => x.distance_m)))}-${fmt(Math.max(...n.map(x => x.distance_m)))} m away.`;
+    const icons = {Education: '▤', Residential: '⌂', Hospitality: '▥', Office: '▥'};
+    const list = $('cand-list');
+    list.replaceChildren();
+    for (const x of n) {
+      const row = el('div', {class: 'neighbour-row'}, list);
+      el('span', {class: 'neighbour-icon', text: icons[x.building_use] || '▧', 'aria-hidden': 'true'}, row);
+      const c = el('div', {}, row);
+      el('strong', {text: x.name.replace(/\s*\(.*\)$/, '')}, c);
+      el('small', {text: `${x.building_use} · ${x.address}`}, c);
+      const r = el('div', {class: 'n-right'}, row);
+      el('strong', {text: `${fmt(x.distance_m)} m`}, r);
+      const tag = el('small', {text: FIT[x.fit.status][0]}, r);
+      tag.style.color = FIT[x.fit.status][1];
+    }
+    const box = $('cand-fit');
+    box.replaceChildren();
+    const all = (o.host_fit ? [{name: `${current.b.name} (host)`, fit: o.host_fit}] : []).concat(n);
+    for (const x of all) {
+      const p = el('p', {}, box);
+      el('strong', {text: `${x.name.replace(/\s*\(.*\)$/, '')}${x === all[0] && o.host_fit ? ' (host)' : ''}: ${FIT[x.fit.status][0].replace('Demand model: ', '').replace('Demand model ', '')}. `}, p);
+      p.append(document.createTextNode(x.fit.note));
+    }
+    el('p', {text: 'The demand model is trained on GoiEner smart meters (mostly Basque Country, not Barcelona): it gives each building type its hourly shape; the yearly level still comes from floor area, not a meter.'}, box);
   }
 
   // ---------- investment tab ----------

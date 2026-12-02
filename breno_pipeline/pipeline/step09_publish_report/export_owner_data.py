@@ -76,6 +76,26 @@ def roof_section(yield_json, footprints=None, usable=()):
             "usable_areas": [r for u in usable for r in _rings(u, tol=0.3)]}
 
 
+def case_neighbours(case):
+    """The candidate guests of a step 01 case (cases/<case>.json), with whether our demand model covers each one
+    (step05 baseline_profiles.demand_model_fit), for the owner view's sharing tab. Also the host's own check."""
+    from step01_select_host.cases import load_case
+    from step05_forecast_demand.baseline_profiles import demand_model_fit
+    c = load_case(case)
+    host_use = (c["host"].get("roofs") or [{}])[0].get("current_use")
+    out = {"host_fit": None, "neighbours": []}
+    for q in c.get("participants", []):
+        fit = demand_model_fit(q.get("building_use"), q.get("current_use") or (host_use if q.get("role") == "host self-use" else None),
+                               q.get("dwellings_catastro"), q.get("dwellings_source_says"))
+        if q.get("role") == "host self-use":
+            out["host_fit"] = fit
+            continue
+        out["neighbours"].append({"id": q["id"], "name": q["name"], "building_use": q.get("building_use"),
+                                  "address": q.get("address"), "distance_m": q.get("distance_m"), "refcat": q.get("refcat"),
+                                  "source": q.get("building_use_source") or q.get("source"), "fit": fit})
+    return out
+
+
 def upsert_building(entry, path=WEB / "buildings.json"):
     """Add or replace one building in website/data/buildings.json (kept in the order they were added)."""
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"buildings": []}
@@ -97,6 +117,7 @@ def main():
     ap.add_argument("--footprints", help="step 01 case map (cases/<case>_map.geojson), with --yield")
     ap.add_argument("--usable", action="append", default=[], help="step 02 <out>_usable.geojson, with --yield")
     ap.add_argument("--note", default="", help="one sentence shown with the roof study")
+    ap.add_argument("--case", help="step 01 case (cases/<case>.json): its candidate guests and the demand-model check")
     a = ap.parse_args()
     if a.data:
         roof = json.loads((WEB / a.data).read_text(encoding="utf-8"))["roof"]
@@ -107,6 +128,8 @@ def main():
     m = owner_map(roof)
     m["usable_m2"] = roof.get("usable_m2")
     m["note"] = a.note
+    if a.case:
+        m.update(case_neighbours(a.case))
     (WEB / f"{a.id}_owner.json").write_text(json.dumps(m, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     out = upsert_building({"id": a.id, "name": a.name, "address": a.address, "kind": a.kind, "lat": a.lat, "lon": a.lon,
                            "map": f"{a.id}_owner.json", "full": a.data})
