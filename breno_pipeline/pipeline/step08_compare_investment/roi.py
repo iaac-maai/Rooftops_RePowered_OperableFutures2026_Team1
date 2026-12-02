@@ -26,8 +26,9 @@ All options use the same panels. Nothing is simulated here: the kWh and EUR come
 the earlier steps wrote.
   A    step 04 host_table.csv: self-consumed and surplus kWh per hour, priced with step 06's PVPC
   B    in --sharing-dir: step 07 fixed_share_summary.json if it is there (fixed shares), otherwise
-       battery_agent_summary.json, "without_battery" (guests, no battery). The legal route refuses
-       anything but sourced fixed shares (allocation_method "verified_fixed_coefficients").
+       battery_agent_summary.json, "without_battery" (guests, no battery). The legal route accepts only
+       fixed shares: sourced ("verified_fixed_coefficients") or from a stated default rule such as
+       A160's host-first rule ("assumed_fixed_coefficients", an ASSUMPTION).
   C    step 06 battery_sizing.json, one row per battery size
   B+C  step 07 battery_agent_summary.json, "sizing_with_guests" (guests, one row per battery size)
   REF  step 07 agreed_shares_summary.json (in --agreed-dir): the host's share and the members;
@@ -85,7 +86,7 @@ import numpy as np
 from step04_read_host_demand.host_table import read_host_table
 from step05_forecast_demand.baseline_profiles import local_hours
 from step06_prices_and_battery import battery_types as bt
-from step06_prices_and_battery.prices import read_solar_year_prices
+from step06_prices_and_battery.prices import check_clock, read_solar_year_prices
 from step08_compare_investment.costs import COSTS_CSV, load_costs, values
 
 ROUTE_FACTOR = 1.3          # ASSUMPTION: cable route length / straight-line distance
@@ -155,6 +156,7 @@ def read_inputs(host_dir, battery_dir, sharing_dir, match_dir, prices_dir, kwp, 
     """Everything roi needs, from the output folders of steps 04, 06 and 07."""
     host = read_host_table(host_dir)
     sy = read_solar_year_prices(Path(prices_dir) / "prices_hourly_solar_year.csv")
+    check_clock(sy, host["times"], f"{prices_dir}/prices_hourly_solar_year.csv")
     year = int(price_year) if str(price_year).isdigit() else price_year
     pvpc, spot = sy["pvpc"][year], sy["spot"][year]
     _, _, months = local_hours(host["times"])
@@ -204,9 +206,14 @@ def read_inputs(host_dir, battery_dir, sharing_dir, match_dir, prices_dir, kwp, 
     return inputs
 
 
+LEGAL_ALLOCATIONS = ('verified_fixed_coefficients',   # sourced fixed shares (CEP9's agreed split)
+                     'assumed_fixed_coefficients')    # rule-based fixed shares, an ASSUMPTION (A160: host first)
+
+
 def validate_allocation_compatibility(connection, inputs):
-    """Flexible wired dispatch cannot establish a fixed-coefficient legal ROI."""
-    if connection == 'legal' and inputs.get('B') is not None and inputs.get('sharing_allocation_method') != 'verified_fixed_coefficients':
+    """Flexible wired dispatch cannot establish a fixed-coefficient legal ROI. Fixed shares can: sourced
+    (verified) or set by a stated default rule (assumed, 2 Dec 2026). Unsourced given shares are refused."""
+    if connection == 'legal' and inputs.get('B') is not None and inputs.get('sharing_allocation_method') not in LEGAL_ALLOCATIONS:
         raise SystemExit('Legal sharing ROI is blocked: battery-agent flows use dynamic wired dispatch, not verified fixed-coefficient allocation. Review a consistent allocation model before comparing options. For fixed shares, run step07_share_energy.fixed_shares with --shares-source and pass its folder as --sharing-dir.')
 
 

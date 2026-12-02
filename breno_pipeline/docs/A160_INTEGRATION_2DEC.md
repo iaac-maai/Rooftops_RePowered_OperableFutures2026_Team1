@@ -90,6 +90,79 @@ an A160 tariff bill. Battery, fixed-share-plus-battery and private-wire scenario
 are not included. Do not copy these results into the owner-facing site as
 validated returns; model consent, network rules and billing first.
 
+## Owner-facing A160 chain (2 Dec, later the same day)
+
+The team then decided to show A160 on the website, with every number labelled. Decisions [Breno, 2 Dec 2026]:
+
+1. **Shares: host-first rule (ASSUMPTION, no agreement exists).** Host share = Σ min(host use, solar) / Σ solar;
+   the guests split the rest in proportion to their use in sunny hours, Σ min(use, solar). Set on **base** and
+   frozen for low and high (`fixed_shares --rule host_first`, then `--shares-from`). Label
+   `assumed_fixed_coefficients`: accepted on the legal route; flexible battery-agent results are still refused there.
+   The website says "assumed shares (host-first rule)"; CEP9 keeps "agreed shares [CEP9]".
+2. **Prices on A160's own clock.** The shared price file starts 2023-01-01 00:30 UTC, A160's hours start
+   2024-12-31 23:30 UTC; prices are read row by row, so every price would have been an hour off. Steps 06-08 now
+   stop on such a mismatch (`prices.check_clock`). `step06_prices_and_battery.replay_prices` rebuilds the prices
+   from REE's file on the host's hours, moving each price year by whole weeks (weekdays kept). `--calendar-replay`
+   is a fallback for when REE's file is missing (weekdays shift: ASSUMPTION). Also fixed: `prices.to_solar_year`
+   took the first hour's year (2024) and moved 2025 prices by 52 weeks; it now takes the middle hour's year.
+3. **All members kept:** A160 host, NH hotel, 18 social-rent homes (18 members for the legal fee), ITAEB
+   (`candidates --all-members`).
+4. **The 200.88 kWp plant is hypothetical** (roof treated as empty, real PV size unknown, no existing-PV output
+   added). The website says so on the Roof, Sharing and Investment tabs.
+5. The website opens on the **base** demand scenario, with a low / base / high switch.
+
+Commands (from `pipeline\`, for `s` in low, base, high; `$ds` = `examples\pseudo_demand_bcn_2025\a160_hourly_demand_scenarios.csv`):
+
+```
+python -m step04_read_host_demand.host_table --solar data\research\a160_2025_replay\hypothetical_solar_2025_replay.csv --host-kind office --building-id A160 --dataset $ds --dataset-id A160 --dataset-scenario $s --allow-ineligible-demand --out data\host\a160_$s
+python -m step06_prices_and_battery.replay_prices --host-dir data\host\a160_base --out data\prices\a160_2025
+python -m step07_share_energy.candidates --host-dir data\host\a160_$s --lat 41.39920581 --lon 2.19309956 --candidates-csv examples\a160_members.csv --max-distance 300 --join-rate 1 --all-members --dataset $ds --dataset-scenario $s --allow-ineligible-demand --out data\neighbours\a160_$s
+python -m step06_prices_and_battery.battery_size --host-dir data\host\a160_$s --prices-dir data\prices\a160_2025 --compare-types --out data\battery\a160_$s
+python -m step07_share_energy.fixed_shares --host-dir data\host\a160_base --neighbours-dir data\neighbours\a160_base --prices-dir data\prices\a160_2025 --rule host_first --out data\sharing\a160_base_fixed
+python -m step07_share_energy.fixed_shares --host-dir data\host\a160_$s --neighbours-dir data\neighbours\a160_$s --prices-dir data\prices\a160_2025 --shares-from data\sharing\a160_base_fixed\fixed_share_summary.json --out data\sharing\a160_${s}_fixed     (low and high)
+python -m step07_share_energy.battery_agent --host-dir data\host\a160_$s --neighbours-dir data\neighbours\a160_$s --prices-dir data\prices\a160_2025 --out data\sharing\a160_$s
+python -m step08_compare_investment.roi --host-dir data\host\a160_$s --battery-dir data\battery\a160_$s --match-dir data\neighbours\a160_$s --sharing-dir data\sharing\a160_${s}_fixed --prices-dir data\prices\a160_2025 --kwp 200.88 --connection legal --out data\roi\a160_${s}_legal
+    (the same with --manager-fee-eur-per-member 0 --out data\roi\a160_${s}_legal_fee0;
+     and --sharing-dir data\sharing\a160_$s --connection wired --out data\roi\a160_${s}_wired)
+python -m step09_publish_report.update_roi --case a160 --scenarios low base high --default-scenario base --building a160 --text examples\a160_site_text.json
+```
+
+**Frozen shares (base):** host 0.9486, NH hotel 0.0375, ITAEB 0.0098, 18 homes 0.0041. On base the guests use all
+of their shares; the host's unused share (9,259 kWh) goes to the grid.
+
+**25-year NPV, € (typical-year prices, 5% discount; hypothetical 200.88 kWp; synthetic demand):**
+
+| Scenario | Route | A grid | B neighbours | C battery | B+C | Recommended |
+|---|---|---:|---:|---:|---:|---|
+| low | Legal, €25 fee | 64,024 | 60,196 | 59,052 (5 kWh) | — | A |
+| low | Legal, no fee | 64,024 | 67,596 | 59,052 (5 kWh) | — | B |
+| low | Own cables | 64,024 | −29,349 | 59,052 (5 kWh) | −39,805 (10 kWh) | A |
+| base | Legal, €25 fee | 94,699 | 87,093 | 90,379 (5 kWh) | — | A |
+| base | Legal, no fee | 94,699 | 94,493 | 90,379 (5 kWh) | — | A |
+| base | Own cables | 94,699 | −24,349 | 90,379 (5 kWh) | −35,166 (10 kWh) | A |
+| high | Legal, €25 fee | 102,658 | 93,110 | 97,465 (5 kWh) | — | A |
+| high | Legal, no fee | 102,658 | 100,509 | 97,465 (5 kWh) | — | A |
+| high | Own cables | 102,658 | −23,246 | 97,465 (5 kWh) | −34,063 (10 kWh) | A |
+
+No B+C on the legal route (team decision). The host uses 80-100% of the solar itself, so sharing has little to
+work with. Only with low demand and no legal fee do neighbours beat the grid. Own cables cost more than they earn.
+
+### CEP9 side run on the contract dataset (not on the website)
+
+CEP9 stays the website benchmark on its school estimate. As a check, the same legal-route chain was run on
+`cep9_hourly_demand_scenarios.csv` (base), with the same 108-panel solar replayed to 2025, kWp 58.32 and CEP9's real
+shares (`data\*\cep9_contract*`, `data\prices\cep9_2025`). Yearly host use is the same (108,700 kWh) and self-use
+almost the same (55.5% vs 55.9%), but every option gains about €6-7k NPV:
+
+| Run | A | B | C | REF | Recommended |
+|---|---:|---:|---:|---:|---|
+| Legal €25, benchmark → contract | 19,952 → 26,571 (+6,619) | 15,464 → 21,582 (+6,118) | 11,833 → 18,707 (+6,874) | −55,870 → −53,836 (+2,034) | A → A |
+| Legal no fee, benchmark → contract | 19,952 → 26,571 (+6,619) | 27,444 → 33,562 (+6,118) | 11,833 → 18,707 (+6,874) | −43,890 → −41,856 (+2,034) | B → B |
+
+Why: the benchmark school uses almost nothing in July and August, so its exports then hit the monthly
+compensation cap (the host's grid bill): €505 a year lost. The contract profile spreads the same yearly use more
+evenly, so only €6 is lost. The recommendation does not change.
+
 ## Daria's neighbour model — useful attributes, separate baseline
 
 Reviewed [Daria's exact commit](https://github.com/iaac-maai/Rooftops_RePowered_OperableFutures2026_Team1/tree/302bcd03c8c4fd28db2b9dc47f2ce8e612ff0946/pipeline/demand).

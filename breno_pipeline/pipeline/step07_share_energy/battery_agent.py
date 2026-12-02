@@ -46,7 +46,7 @@ from step05_forecast_demand.baseline_profiles import local_hours
 from step06_prices_and_battery import battery_types as bt
 from step06_prices_and_battery import dispatch
 from step06_prices_and_battery.battery_size import size_battery
-from step06_prices_and_battery.prices import read_solar_year_prices
+from step06_prices_and_battery.prices import check_clock, read_solar_year_prices
 from step07_share_energy.candidates import read_demand
 
 SIZES_KWH = (0, 10, 20, 50, 100, 200)
@@ -99,6 +99,7 @@ def main():
     demand = np.vstack([host["host_demand_kwh"]] + [others[i] for i in others])
     gen = host["generation_kwh"]
     sy = read_solar_year_prices(Path(args.prices_dir) / "prices_hourly_solar_year.csv")
+    check_clock(sy, host["times"], f"{args.prices_dir}/prices_hourly_solar_year.csv")
     limit = 0.0 if args.no_export else None
     _, _, months = local_hours(host["times"])     # local month of each hour, for step 08's monthly cap
 

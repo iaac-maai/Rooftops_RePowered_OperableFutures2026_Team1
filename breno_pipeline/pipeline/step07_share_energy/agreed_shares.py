@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 from step04_read_host_demand.host_table import read_host_table
-from step06_prices_and_battery.prices import read_solar_year_prices
+from step06_prices_and_battery.prices import check_clock, read_solar_year_prices
 from step07_share_energy.candidates import read_demand
 
 from .allocation import account, check
@@ -92,7 +92,9 @@ def main():
     ids = ["host"] + list(others)
     demands = np.vstack([host["host_demand_kwh"]] + [others[i] for i in others])
     shares = parse_shares(args.shares, ids)
-    pvpc = read_solar_year_prices(Path(args.prices_dir) / "prices_hourly_solar_year.csv")["pvpc"]["typical"]
+    sy = read_solar_year_prices(Path(args.prices_dir) / "prices_hourly_solar_year.csv")
+    check_clock(sy, host["times"], f"{args.prices_dir}/prices_hourly_solar_year.csv")
+    pvpc = sy["pvpc"]["typical"]
     cands = json.loads((Path(args.neighbours_dir) / "candidate_buildings.geojson").read_text(encoding="utf-8"))
     dwellings = {f["properties"]["building_id"]: f["properties"].get("dwellings") for f in cands["features"]}
     dwellings = {k: int(float(v)) for k, v in dwellings.items() if v not in (None, "", 0)}

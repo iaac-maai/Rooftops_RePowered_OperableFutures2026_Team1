@@ -156,7 +156,8 @@ def test_optimiser_passes_the_dataset_to_candidate_scoring(tmp_path, monkeypatch
     p = tmp_path / 'd.csv'
     _write(p, _year('HOTEL_X', lambda t: np.full(len(t), 2.0)))
     dataset = dd.load(p)
-    prices = {'pvpc': {'typical': np.full(len(SOLAR), 0.2)}, 'spot': {'typical': np.full(len(SOLAR), 0.05)}}
+    prices = {'pvpc': {'typical': np.full(len(SOLAR), 0.2)}, 'spot': {'typical': np.full(len(SOLAR), 0.05)},
+              'times': np.asarray(SOLAR, dtype='datetime64[m]')}   # prices must state their hours (check_clock)
     monkeypatch.setattr(optimise, 'read_solar_year_prices', lambda path: prices)
     host = {'times': SOLAR, 'generation_kwh': np.full(len(SOLAR), 3.),
             'host_demand_kwh': np.ones(len(SOLAR)), 'surplus_kwh': np.full(len(SOLAR), 2.)}

@@ -72,6 +72,17 @@ In both modes the best group is all 4 members (fire station, Maria Espinalt, Can
 
    CEP9: 88% of the solar used; 5,628 kWh of the host's share and 3,972 kWh of the guests' shares go to the grid, the same kWh as `agreed_shares.py`. Output: `fixed_share_summary.json`, in the battery agent's layout (`price_years`, `without_battery`, `monthly`), plus `allocation_method` and `shares_source`.
 
+   **Where no agreement exists (A160, 2 Dec 2026): `--rule host_first`** (ASSUMPTION, team decision). Host share = Σ min(host use, solar) / Σ solar; the guests split the rest in proportion to their use in sunny hours. Labelled `assumed_fixed_coefficients`: the legal route accepts it, and the website calls it "assumed shares (host-first rule)". **`--shares-from <fixed_share_summary.json>`** reuses another run's shares (frozen), e.g. base shares for the low and high demand scenarios; the member list must be the same. Per-dwelling savings are written for homes with dwellings.
+
+   ```
+   python -m step07_share_energy.fixed_shares --host-dir data\host\a160_base --neighbours-dir data\neighbours\a160_base --prices-dir data\prices\a160_2025 --rule host_first --out data\sharing\a160_base_fixed
+   python -m step07_share_energy.fixed_shares --host-dir data\host\a160_low --neighbours-dir data\neighbours\a160_low --prices-dir data\prices\a160_2025 --shares-from data\sharing\a160_base_fixed\fixed_share_summary.json --out data\sharing\a160_low_fixed
+   ```
+
+   A160 base: host 0.9486, NH hotel 0.0375, ITAEB 0.0098, 18 homes 0.0041; 96% of the solar used.
+
+5. **`candidates.py --all-members`** (2 Dec 2026): keeps every candidate within reach, even with no fit, for a fixed member list (A160: host, NH hotel, 18 social homes, ITAEB).
+
 **Checks** (in the code and the tests): beta ≥ 0, betas add up to 1 in every hour with output, used + excess = output, nobody gets more than it uses.
 
 Sources for the rules: RD 244/2019, consolidated text (BOE); CEP9 presentation. See [docs/SOURCES.md](../../docs/SOURCES.md).

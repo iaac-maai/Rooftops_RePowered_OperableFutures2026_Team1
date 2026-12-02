@@ -98,8 +98,12 @@ def case_neighbours(case):
 
 
 def upsert_building(entry, path=WEB / "buildings.json"):
-    """Add or replace one building in website/data/buildings.json (kept in the order they were added)."""
+    """Add or replace one building in website/data/buildings.json (kept in the order they were added).
+    A building's "full" file is kept when the new entry has none."""
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"buildings": []}
+    old = next((b for b in data["buildings"] if b["id"] == entry["id"]), None)
+    if old and not entry.get("full") and old.get("full"):
+        entry = {**entry, "full": old["full"]}    # a roof-only rerun keeps the case file update_roi set (e.g. a160_case.json)
     data["buildings"] = [b for b in data["buildings"] if b["id"] != entry["id"]] + [entry]
     path.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     return data

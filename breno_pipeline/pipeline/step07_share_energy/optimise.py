@@ -46,7 +46,7 @@ from pathlib import Path
 import numpy as np
 
 from step04_read_host_demand.host_table import read_host_table
-from step06_prices_and_battery.prices import read_solar_year_prices
+from step06_prices_and_battery.prices import check_clock, read_solar_year_prices
 from step07_share_energy import candidates as nb
 
 MAX_GUESTS = 6              # ASSUMPTION: more guests than this is hard to wire and to contract
@@ -186,6 +186,7 @@ def run(host, candidates, host_latlon, prices_dir, mode="wired", max_distance=No
                                           exclude=exclude, margin=cfg["margin_m"], rank=cfg["rank"],
                                           dataset=dataset, scenario=dataset_scenario, allow_ineligible=allow_ineligible)
     sy = read_solar_year_prices(Path(prices_dir) / "prices_hourly_solar_year.csv")
+    check_clock(sy, host["times"], f"{prices_dir}/prices_hourly_solar_year.csv")
     ids = [r["building_id"] for r in inside]
     if not ids:
         return scored, inside, demand, {"mode": mode, "tried": 0, "best": {"buildings": []}, "candidates": []}

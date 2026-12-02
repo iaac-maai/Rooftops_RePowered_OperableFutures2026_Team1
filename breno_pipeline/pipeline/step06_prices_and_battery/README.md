@@ -26,6 +26,13 @@ So a battery can store cheap midday solar and use it in the dear evening. The qu
 | `battery_types.py` | The two batteries you can compare: LFP (default) and NMC, each with cost, efficiency and life, and a source for each number. Sodium-ion, vanadium flow and second-life car batteries were removed on 15 Nov 2026: we found no checkable numbers for them at building size. |
 | `dispatch.py` | The battery controller. Decides every hour where the solar goes: to the host, a guest, the battery or the grid. Used here and in step 07. |
 | `battery_size.py` | Tries battery sizes from 0 to 200 kWh for the host and says which one, if any, pays for itself. |
+| `replay_prices.py` | (2 Dec 2026) A price file on a host's **own** hours, for a host not on the 2023 solar clock (A160's 2025 dataset clock starts 2024-12-31 23:30 UTC). Default: rebuilt from REE's file, each price year moved by whole weeks (weekdays kept). `--calendar-replay`: copies the shared file by calendar date when REE's file is missing (weekdays shift: ASSUMPTION). Writes a provenance file. |
+
+**The price clock is checked** (2 Dec 2026): prices are used row by row, next to the host's hours. `battery_size`, `battery_agent`, `agreed_shares`, `fixed_shares`, `optimise` and step 08's `roi` stop if the price file's hours are not exactly the host's (`prices.check_clock`), and say to run `replay_prices`:
+
+```
+python -m step06_prices_and_battery.replay_prices --host-dir data\host\a160_base --out data\prices\a160_2025
+```
 
 ## How to run it
 

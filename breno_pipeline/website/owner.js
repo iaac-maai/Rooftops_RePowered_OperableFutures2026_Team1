@@ -1,7 +1,8 @@
 /* Owner view (2 Dec 2026). Journey, tabs, search and map behaviour follow Sindhuja Davuluri's web2 interface
    (rooftops_repowered_v2, ui/web2/app.js); the content is the Breno pipeline's: data/buildings.json lists the
    studied buildings, data/<id>_owner.json holds each roof study in lon/lat (step09 export_owner_data.py), and
-   data/site_data.json holds CEP9's sharing and investment (step 09). Read-only: nothing is computed here. */
+   data/site_data.json (CEP9) or data/<id>_case.json (A160, one block per demand scenario) holds the sharing and
+   investment (step09 update_roi.py), with the case's own wording in "text". Read-only: nothing is computed here. */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -21,7 +22,52 @@
 
   let map = null, mapReady = false, buildings = [], current = null, siteData = null;
   const cache = {};
-  const state = {option: 'neat', wp: 540, conn: 'legal', showReal: true};
+  const state = {option: 'neat', wp: 540, conn: 'legal', showReal: true, scenario: null};
+  const SCEN = {low: 'Low', base: 'Base', high: 'High'};
+  // the case data for the chosen demand scenario (a case without scenarios is used as it is)
+  const view = () => siteData && siteData.scenarios ? {...siteData, ...siteData.scenarios[state.scenario]} : siteData;
+  const text = () => (siteData && siteData.text) || {};
+  // fill {members}, {kwp}, ... in a sentence from the case's text block
+  const fill = (s, vars) => (s || '').replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? vars[k] : m);
+  function textVars() {
+    const V = view();
+    if (!V) return {};
+    const A = V.agreed || {}, g = A.guest_price_share_of_grid;
+    return {members: A.per_building ? Object.keys(A.per_building).length : '—',
+      kwp: V.facts && V.facts.kwp ? fmt(V.facts.kwp.v, 2) : '—',
+      shared_used_share: V.facts && V.facts.shared_used_share ? pct(V.facts.shared_used_share.v) : '—',
+      scenario: state.scenario || '', guest_terms: g == null ? '' : g === 0 ? 'The energy is given for free.'
+        : `Guests pay ${pct(g)} of the grid price for the solar they use.`};
+  }
+  function setHypo(id) {
+    const label = siteData ? fill(text().kwp_label, textVars()) : '';
+    $(id).hidden = !label;
+    $(id).textContent = label;
+  }
+  function setScenario(k) {
+    if (!siteData || !siteData.scenarios || !siteData.scenarios[k]) return;
+    state.scenario = k;
+    document.querySelectorAll('[data-scen-seg] button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.scen === k)));
+    renderSharing(); renderInvestment();
+  }
+  function scenarioSwitch() {
+    const has = !!(siteData && siteData.scenarios);
+    for (const id of ['scen-box-s', 'scen-box-i']) $(id).hidden = !has;
+    document.querySelectorAll('[data-scen-seg]').forEach(seg => {
+      seg.replaceChildren();
+      if (!has) return;
+      for (const k of siteData.scenario_order || Object.keys(siteData.scenarios)) {
+        const b = el('button', {type: 'button', 'data-scen': k, 'aria-pressed': String(k === state.scenario),
+          text: (SCEN[k] || k) + (k === siteData.default_scenario ? ' (default)' : '')}, seg);
+        b.addEventListener('click', () => setScenario(k));
+      }
+    });
+    for (const id of ['scen-box-s', 'scen-box-i']) {
+      const box = $(id).querySelector('.control') || $(id);
+      const s = box.querySelector('.scen-note') || el('small', {class: 'scen-note'}, box);
+      s.textContent = has ? (text().scenario_note || '') : '';
+    }
+  }
 
   // ---------- tabs (keyboard as in web2) ----------
   const tabs = [...document.querySelectorAll('[data-view]')];
@@ -112,11 +158,15 @@
       if (!current || current.b.id !== b.id) return;
       current.owner = owner;
       siteData = details;
+      state.scenario = details && details.scenarios ? (details.default_scenario || Object.keys(details.scenarios)[0]) : null;
+      state.conn = 'legal';
+      $('seg-conn').replaceChildren();     // each case lists its own routes
     } catch (e) {
       if (!current || current.b.id !== b.id) return;
       $('kwp-foot').textContent = 'The rooftop study could not be loaded';
       return;
     }
+    scenarioSwitch();
     renderRoof();
     renderSharing();
     renderInvestment();
@@ -168,6 +218,7 @@
       bar.style.height = `${Math.max(2, (m / max) * 100)}%`;
     });
     $('roof-rule').textContent = `${v.name}: ${v.rule}.`;
+    setHypo('roof-hypo');
     $('roof-note').textContent = `${o.note || ''} Usable roof ${fmt(o.usable_m2)} m², read from ICGC LiDAR.`.trim();
     const real = o.real;
     $('real-box').hidden = !real;
@@ -187,41 +238,42 @@
 
   // ---------- sharing tab ----------
   function renderSharing() {
-    const full = !!(current.b.full && siteData && siteData.agreed);
+    const V = view();
+    const full = !!(current.b.full && V && V.agreed);
     $('sharing-full').hidden = !full;
     $('sharing-pending').hidden = full;
     if (!full) { renderCandidates(); return; }
-    const F = siteData.facts, A = siteData.agreed;
-    $('sharing-copy').textContent = `The reported fixed shares are applied to modelled solar and estimated demand for ${Object.keys(A.per_building).length} participant groups. The energy is given for free.`;
+    const F = V.facts, A = V.agreed, T = text(), vars = textVars();
+    $('sharing-copy').textContent = fill(T.sharing_copy, vars);
+    setHypo('s-hypo');
     $('s-used').textContent = Math.round(A.used_share * 100);
-    $('s-foot').textContent = `of ${fmt(A.generated_kwh)} kWh a year, under CEP9's real split · ${fmt(A.to_grid_kwh)} kWh still go to the grid`;
+    $('s-foot').textContent = `of ${fmt(A.generated_kwh)} kWh a year, under the ${T.shares_label || 'fixed shares'} · ${fmt(A.to_grid_kwh)} kWh still go to the grid`;
     $('s-host').textContent = pct(F.host_self_share.v);
     $('s-spare').textContent = `${fmt(F.surplus_kwh.v)} kWh`;
     $('s-weekend').textContent = `${fmt(F.surplus_weekend_kwh.v)} kWh`;
-    $('s-case').textContent = 'THE CEP9 COMMUNITY';
-    $('s-members-note').textContent = 'Each member gets a fixed share of every hour\'s solar [CEP9, 27 Nov 2026]. Savings at the regulated price, with taxes.';
+    $('s-case').textContent = T.case_heading || `THE ${current.b.name.toUpperCase()} COMMUNITY`;
+    $('s-members-note').textContent = fill(T.members_note, vars);
     const list = $('member-list');
     list.replaceChildren();
-    const icons = {school: '▤', office: '▥', home: '⌂', shop: '▧'};
+    const icons = {school: '▤', office: '▥', hotel: '▥', home: '⌂', shop: '▧'};
+    const sharePct = s => s > 0 && s < 0.01 ? `${(s * 100).toFixed(1)}%` : pct(s);   // 0.4%, not 0%
     const maxShare = Math.max(...Object.values(A.per_building).map(m => m.share));
     const rows = Object.entries(A.per_building).sort((a, b) => (b[0] === 'host') - (a[0] === 'host') || b[1].share - a[1].share);
     for (const [id, m] of rows) {
-      const info = siteData.buildings.find(x => x.id === id) || {label: id};
+      const info = V.buildings.find(x => x.id === id) || {label: id};
       const row = el('div', {class: 'neighbour-row'}, list);
       el('span', {class: 'neighbour-icon', text: icons[info.kind] || '▧', 'aria-hidden': 'true'}, row);
       const c = el('div', {}, row);
       el('strong', {text: info.label}, c);
       const dist = id === 'host' ? 'host' : (info.distance_label || 'location private');
-      el('small', {text: `${pct(m.share)} share · ${fmt(m.used_kwh)} kWh used a year · ${dist}`}, c);
+      el('small', {text: `${sharePct(m.share)} share · ${fmt(m.used_kwh)} kWh used a year · ${dist}`}, c);
       const bar = el('div', {class: 'share-bar'}, c);
       el('i', {}, bar).style.width = `${(m.share / maxShare) * 100}%`;   // relative to the largest share
       const r = el('div', {class: 'n-right'}, row);
       el('strong', {text: eur(m.saving_with_taxes_eur)}, r);
       el('small', {text: m.dwellings ? `a year · ${eur(m.per_dwelling_saving_with_taxes_eur)} per home` : 'a year'}, r);
     }
-    $('s-small').textContent = `Building use is the 2018 average for each type of Barcelona municipal building, not each meter. ` +
-      `With the best possible matching (our tool, step 07) ${pct(F.shared_used_share.v)} of the solar would be used nearby. ` +
-      `These figures come from the earlier ${fmt(siteData.facts.kwp.v, 2)} kWp run; they will be updated once CEP9 confirms 108 or 130 panels.`;
+    $('s-small').textContent = fill(T.small_print, vars);
   }
 
   // candidate neighbours of a building whose sharing study is not run yet (A160), as in web2's case-study list,
@@ -268,13 +320,15 @@
     // Historical ROI files can mix fixed coefficients and flexible wired
     // dispatch. Do not show their recommendation until the energy-flow
     // compatibility has been independently reviewed and explicitly marked.
-    const full = !!(current.b.full && siteData && siteData.roi && siteData.roi_allocation_verified === true);
+    const V = view();
+    const full = !!(current.b.full && V && V.roi && V.roi_allocation_verified === true);
     $('invest-full').hidden = !full;
     $('invest-pending').hidden = full;
     if (!full) return;
+    setHypo('i-hypo');
     const seg = $('seg-conn');
     if (!seg.childElementCount) {
-      for (const k of Object.keys(CONN).filter(k => siteData.roi[k])) {
+      for (const k of Object.keys(CONN).filter(k => V.roi[k])) {
         const b = el('button', {type: 'button', 'data-conn': k, 'aria-pressed': String(k === state.conn), text: CONN[k]}, seg);
         b.addEventListener('click', () => {
           seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -282,7 +336,7 @@
         });
       }
     }
-    const R = siteData.roi[state.conn];
+    const R = V.roi[state.conn] || V.roi[Object.keys(V.roi)[0]];
     const rec = R.options[R.recommended];
     $('i-rate').textContent = pct(R.costs.discount_rate.value);
     $('i-label').textContent = `RECOMMENDED · ${NAMES[R.recommended][0].toUpperCase()}`;
@@ -301,10 +355,13 @@
     });
     $('i-why').textContent = R.recommendation;
     $('i-capex').textContent = `Panels cost ${eur(R.costs.panel_capex_eur_per_kwp.value)} per kWp (${R.costs.panel_capex_eur_per_kwp.status === 'ASSUMPTION' ? 'assumption' : 'sourced'}); ${R.roi_note}`;
+    const T = text(), unused = 'a neighbour\'s unused share goes to the grid on its own bill. ';
     const split = R.sharing_allocation_method === 'verified_fixed_coefficients'
-      ? `Legal route: neighbours get fixed shares every hour (${R.sharing_shares_source}); a neighbour's unused share goes to the grid on its own bill. `
-      : 'Own cables: the split between host and neighbours can change every hour. ';
-    $('i-small').textContent = `${split}${R.warnings.join(' ')} Based on the ${fmt(R.kwp, 2)} kWp plant; the ROI has not been rerun with the block-first layouts yet.`;
+      ? `Legal route: neighbours get fixed shares every hour (${R.sharing_shares_source}); ${unused}`
+      : R.sharing_allocation_method === 'assumed_fixed_coefficients'
+        ? `Legal route: neighbours get fixed shares every hour, the ${T.shares_label || 'assumed shares'}: an ASSUMPTION, not an agreement; ${unused}`
+        : 'Own cables: the split between host and neighbours can change every hour. ';
+    $('i-small').textContent = `${split}${R.warnings.join(' ')} ${fill(T.invest_note, textVars())}`.trim();
   }
 
   // ---------- map ----------
@@ -392,10 +449,11 @@
       s.addEventListener('error', () => { $('map-fallback').hidden = false; }, {once: true});
       window.setTimeout(() => { if (!window.maplibregl) $('map-fallback').hidden = false; }, 8000);
     }
-    // deep links: ?building=cep9&tab=sharing
+    // deep links: ?building=cep9&tab=sharing (and &scenario=low for a case with demand scenarios)
     const params = new URLSearchParams(location.search);
     const wanted = params.get('building');
     if (wanted) select(wanted).then(() => {
+      if (params.get('scenario')) setScenario(params.get('scenario'));
       if (['roof', 'sharing', 'investment'].includes(params.get('tab'))) showView(params.get('tab'));
     });
   }).catch(() => {

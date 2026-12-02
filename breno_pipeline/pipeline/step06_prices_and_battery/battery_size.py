@@ -44,7 +44,7 @@ from step04_read_host_demand.host_table import read_host_table
 from step05_forecast_demand.baseline_profiles import local_hours
 from step06_prices_and_battery import battery_types as bt
 from step06_prices_and_battery import dispatch
-from step06_prices_and_battery.prices import read_solar_year_prices
+from step06_prices_and_battery.prices import check_clock, read_solar_year_prices
 
 SIZES_KWH = (0, 5, 10, 20, 30, 50, 75, 100, 150, 200)
 
@@ -126,6 +126,7 @@ def main():
     args = ap.parse_args()
     host = read_host_table(args.host_dir)
     sy = read_solar_year_prices(Path(args.prices_dir) / "prices_hourly_solar_year.csv")
+    check_clock(sy, host["times"], f"{args.prices_dir}/prices_hourly_solar_year.csv")
     year = int(args.price_year) if args.price_year.isdigit() else args.price_year
     gen, use = host["generation_kwh"], host["host_demand_kwh"]
     s = screen(gen, use)

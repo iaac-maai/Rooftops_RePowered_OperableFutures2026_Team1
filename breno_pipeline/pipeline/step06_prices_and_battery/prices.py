@@ -78,7 +78,8 @@ def _fill(series_by_hour, wanted):
 def to_solar_year(series_by_hour, solar_times, year):
     """Price of each solar hour, taken from `year`, keeping weekdays (whole-week shift)."""
     hours = np.asarray(solar_times, dtype="datetime64[h]")
-    solar_year = int(hours[0].astype("datetime64[Y]").astype(int)) + 1970
+    # the calendar year of the MIDDLE hour: a UTC clock for a local year starts at 23:00 of the year before
+    solar_year = int(hours[len(hours) // 2].astype("datetime64[Y]").astype(int)) + 1970
     days = (np.datetime64(f"{year}-01-01") - np.datetime64(f"{solar_year}-01-01")).astype(int)
     weeks = int(round(days / 7))
     shifted = hours + np.timedelta64(weeks * 168, "h")
@@ -182,7 +183,8 @@ def write(out_dir, times_utc, sy):
 
 
 def read_solar_year_prices(path):
-    """prices_hourly_solar_year.csv -> same dict as solar_year_prices()."""
+    """prices_hourly_solar_year.csv -> same dict as solar_year_prices(), plus "times": the file's UTC hours
+    (datetime64[m]), so check_clock() can make sure they are the host's hours."""
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     out = {"pvpc": {}, "spot": {}}
@@ -191,7 +193,21 @@ def read_solar_year_prices(path):
             continue
         kind, y = col.split("_", 1)
         out[kind][int(y) if y.isdigit() else y] = np.array([float(r[col]) for r in rows])
+    out["times"] = np.array([r["timestamp_utc"].rstrip("Z")[:16] for r in rows], dtype="datetime64[m]")
     return out
+
+
+def check_clock(sy, host_times, where="the price file"):
+    """Stop unless the price rows are exactly the host's hours, in order. Prices are used row by row, so one
+    hour off (e.g. a 2023 price file with a host on a 2025 clock) would price every hour wrongly.
+    Make a price file on the host's own clock with step06 replay_prices.py."""
+    times = sy.get("times")
+    host = np.asarray(host_times, dtype="datetime64[m]")
+    if times is None or len(times) != len(host) or not np.array_equal(times, host):
+        first = str(times[0]) if times is not None and len(times) else "?"
+        raise SystemExit(f"{where} has {0 if times is None else len(times)} hours starting {first}; the host has "
+                         f"{len(host)} starting {host[0] if len(host) else '?'}. They must be the same hours. "
+                         f"Run step06_prices_and_battery.replay_prices for this host.")
 
 
 def main():

@@ -134,8 +134,9 @@ def from_catastro(host_lat, host_lon, max_distance, cache_path):
 
 def shortlist(host, candidates, host_latlon, max_distance=MAX_DISTANCE_M, n=SHORTLIST, join_rate=JOIN_RATE,
               exclude=(), margin=DISTANCE_MARGIN_M, rank="distance", dataset=None, scenario="base",
-              allow_ineligible=False):
-    """Score every candidate within reach; return (all rows, shortlisted rows, {id: hourly demand})."""
+              allow_ineligible=False, all_members=False):
+    """Score every candidate within reach; return (all rows, shortlisted rows, {id: hourly demand}).
+    all_members: every candidate within reach is kept, even one with no fit (a fixed member list, e.g. A160's)."""
     times, surplus = host["times"], host["surplus_kwh"]
     shapes = dm.profile_shapes(times)
     reach = max_distance - margin
@@ -154,7 +155,7 @@ def shortlist(host, candidates, host_latlon, max_distance=MAX_DISTANCE_M, n=SHOR
         scored.sort(key=lambda r: (r["distance_m"], -r["fit_kwh"]))   # closest first
     else:
         scored.sort(key=lambda r: -r["fit_kwh"])                       # best fit first
-    best = [r for r in scored if r["eligible_status"].startswith("tentative") and r["fit_kwh"] > 0][:n]
+    best = [r for r in scored if r["eligible_status"].startswith("tentative") and (all_members or r["fit_kwh"] > 0)][:n]
     return scored, best, {r["building_id"]: demand[r["building_id"]] for r in best}
 
 
@@ -212,6 +213,8 @@ def main():
                     help="Spanish shared self-consumption rules: 500 m, 50 m margin, best fit first")
     ap.add_argument("--shortlist", type=int, default=SHORTLIST)
     ap.add_argument("--join-rate", type=float, default=JOIN_RATE)
+    ap.add_argument("--all-members", action="store_true",
+                    help="a fixed member list: keep every candidate within reach, even with no fit (A160)")
     ap.add_argument("--dataset", help="team demand dataset (docs/DEMAND_DATA_CONTRACT.md): candidates found in it "
                                       "(column dataset_id, or building_id) use it; the others keep the step 05 estimate")
     ap.add_argument("--dataset-scenario", default="base")
@@ -243,7 +246,7 @@ def main():
     scored, best, demand = shortlist(host, candidates, (args.lat, args.lon), args.max_distance, args.shortlist,
                                      args.join_rate, exclude={host_id} if host_id else (), margin=margin, rank=rank,
                                      dataset=dataset, scenario=args.dataset_scenario,
-                                     allow_ineligible=args.allow_ineligible_demand)
+                                     allow_ineligible=args.allow_ineligible_demand, all_members=args.all_members)
     write_outputs(args.out, host["times"], scored, best, demand)
     print(f"{len(scored)} candidates, {len(best)} shortlisted -> {args.out}")
     for r in best:

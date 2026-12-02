@@ -6,13 +6,17 @@ Two pages, plain HTML, CSS and JavaScript, no build step:
   - a 3D Barcelona map (MapLibre GL + OpenFreeMap, OpenStreetMap data) on the left;
   - on the right, a search over the studied buildings;
   - for the chosen building, three tabs: **Roof potential** (layout and panel switches, totals, months, the real plant where known; every panel drawn on the map), **Sharing** and **Investment**.
-  - A building with only a roof study (A160) shows sharing and investment as pending, as in `web2`.
+  - A building with only a roof study shows sharing and investment as pending, as in `web2`. Since 2 Dec 2026 A160 has its own Sharing and Investment tabs (below).
   - Files: `owner.css` (Sindhuja's `web2/style.css`, copied, image path made relative, additions at the end), `owner.js` (tab, search and map behaviour as in `web2/app.js`; content from this pipeline), `assets/neighbourhood.jpg` (from her `ui/assets`, the map background).
-  - Deep links: `index.html?building=cep9&tab=sharing`.
+  - Deep links: `index.html?building=cep9&tab=sharing`; for a case with demand scenarios also `&scenario=low` (or base, high).
+  - **Wording comes from the data, not the code** (2 Dec 2026). Each case's sentences (heading, "agreed shares [CEP9]" or "assumed shares (host-first rule)", members note, small print, the hypothetical-size label) are in the case's `text` block, from `pipeline/examples/<case>_site_text.json` (step 09 `update_roi.py --text`). `owner.js` fills in `{members}`, `{kwp}`, `{scenario}`, `{shared_used_share}` and `{guest_terms}`.
+  - **Demand scenario switch** (A160): low / base / high, opens on base, on both the Sharing and the Investment tab. The shares stay the same in every scenario (set on base: host-first rule, an ASSUMPTION).
+  - **Hypothetical plant label** (A160): "Hypothetical 200.88 kWp: roof treated as empty, real PV size unknown" on the Roof, Sharing and Investment tabs; no output from existing panels is added.
 - **Research view, `research.html`** (the earlier results page): one section per question, every number tagged *measured*, *modelled* or *assumption* with its source. Files `styles.css`, `app.js`.
 
 Data (**don't edit by hand**, written by the pipeline):
 - `data/site_data.json`: everything the research view shows, and CEP9's sharing and investment for the owner view (step 09).
+- `data/a160_case.json`: A160's sharing and investment, one block per demand scenario (low, base, high), its members and its `text` (step 09 `update_roi.py --case a160`; commands in `docs/A160_INTEGRATION_2DEC.md`). `buildings.json` points A160's `full` at it.
 - `data/buildings.json` and `data/<id>_owner.json`: the owner view's building list and each roof study in longitude/latitude (step 09 `export_owner_data.py`):
 
 The separate `data/candidate_offices.json` is a team-supplied screening

@@ -117,7 +117,8 @@ ROI_RUNS = ("legal", "legal_fee0", "wired")     # the step 08 folders data/roi/<
 
 # How option B's kWh must be shared for each route before the owner view shows the investment tab:
 # legal = sourced fixed shares (step 07 fixed_shares.py), wired = the battery agent's hourly split.
-ALLOCATION_FOR_CONNECTION = {"legal": ("verified_fixed_coefficients",), "wired": ("dynamic_wired_dispatch",)}
+ALLOCATION_FOR_CONNECTION = {"legal": ("verified_fixed_coefficients", "assumed_fixed_coefficients"),
+                             "wired": ("dynamic_wired_dispatch",)}
 
 
 def roi_allocation_verified(roi):

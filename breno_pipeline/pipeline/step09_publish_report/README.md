@@ -38,4 +38,26 @@ It needs these folders from the earlier steps: `data\host\<name>` (04), `data\pr
 
 What the website shows: the roof and its monthly solar, spare solar for every hour of the year, the buildings within 100 m and their daily use, real hourly prices and the forecast test, the battery sizes and types with an example day run by the battery agent, and the owner's money with a **guest-discount slider** (default 10%, team decision 15 Nov 2026). How to view and publish it: [`website/README.md`](../../website/README.md).
 
-Still to add: a 3D view (V1's ArcGIS map is in the V1 repository) and the real A160 case.
+## Sharing and investment for any case: `update_roi.py` (2 Dec 2026)
+
+The owner view (`website/owner.js`) no longer has CEP9's wording in its code. Each case's sentences are in a small
+text file (`examples/cep9_site_text.json`, `examples/a160_site_text.json`: heading, share label, members note,
+small print, the hypothetical-size label, the scenario note). `{members}`, `{kwp}`, `{scenario}`,
+`{shared_used_share}` and `{guest_terms}` are filled in by the page from the data.
+
+```
+python -m step09_publish_report.update_roi --name cep9 --text examples\cep9_site_text.json
+python -m step09_publish_report.update_roi --case a160 --scenarios low base high --default-scenario base --building a160 --text examples\a160_site_text.json
+```
+
+- `--name` (a case already in `site_data.json`): replaces only its `roi` block, `roi_allocation_verified` and `text`.
+- `--case` (a case with demand scenarios): writes `website/data/<case>_case.json` with one block per scenario
+  (fixed-share result, facts, ROI per route, the allocation check) and the member list, and sets the building's
+  `full` in `website/data/buildings.json`. It reads `data/host/<case>_<s>`, `data/neighbours/<case>_<s>`,
+  `data/sharing/<case>_<s>_fixed`, `data/sharing/<case>_<s>` and `data/roi/<case>_<s>_<run>`; the commands that make
+  them are in [`docs/A160_INTEGRATION_2DEC.md`](../../docs/A160_INTEGRATION_2DEC.md).
+- Every scenario's investment tab is shown only if each route uses the sharing it allows (legal: fixed shares,
+  sourced or the labelled host-first ASSUMPTION; wired: the battery agent).
+- `export_owner_data.py` keeps a building's `full` file when it reruns the roof only.
+
+Still to add: a 3D view (V1's ArcGIS map is in the V1 repository).
