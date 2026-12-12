@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "The \"five public roofs\" card says \"LATEST MODEL RUN · 3 DEC 2026\", but it reads the current case files, rerun on 11 Dec 2026.",
-      "where": "UI/research.html latest-host-runs card eyebrow; UI/data/<id>_case.json (PR #21, 11 Dec 2026).",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "Pallars 180 is called \"P180\" in the Research tab fixes prompt and \"Pallars 180 (P180)\" in buildings.json; the page uses the buildings.json name.",
       "where": "Research tab fixes prompt, task 6; UI/data/buildings.json p180 name.",
       "next": "Next: team to confirm which is right.",
