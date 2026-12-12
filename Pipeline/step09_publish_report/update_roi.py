@@ -74,7 +74,7 @@ def read_text(path):
     # site_data.json warnings by cep9_real_blocks.py, not into "text"
     # (and "compare_note", written to site_data.json compare_note by the same script)
     skip = {"_comment", "_comment_warnings", "warnings", "compare_note", "_comment_compare_note", "kind_labels",
-            "_comment_kind_labels"}
+            "_comment_kind_labels", "reported", "_comment_reported"}
     extra = set(text) - set(TEXT_KEYS) - skip
     if extra:
         raise SystemExit(f"{path}: unknown text keys {sorted(extra)}; allowed {TEXT_KEYS}")

@@ -27,5 +27,80 @@
       "kind_note": "day shape: shop (ASSUMPTION)"
     }
   },
-  "_comment_kind_labels": "kind_labels: what the website shows as a member's building type, and a grey note, without changing its use_type in examples/cep9_members.csv (\"shop\" picks the fire station's day shape and so its demand). Written by step 09 cep9_real_blocks.py into site_data.json buildings, candidates and match.*.candidates (12 Dec 2026)."
+  "_comment_kind_labels": "kind_labels: what the website shows as a member's building type, and a grey note, without changing its use_type in examples/cep9_members.csv (\"shop\" picks the fire station's day shape and so its demand). Written by step 09 cep9_real_blocks.py into site_data.json buildings, candidates and match.*.candidates (12 Dec 2026).",
+  "reported": {
+    "rows": [
+      {
+        "id": "plant",
+        "label": "The plant",
+        "reported": "108 panels, 540 W, 58.32 kWp, about 73,750 kWh a year",
+        "source": "CEP9 presentation, elpoblenou.cat, Oct 2024",
+        "kwh": 73750
+      },
+      {
+        "id": "split",
+        "label": "Members and fixed split, same every hour",
+        "reported": "Institut Quatre Cantons 30%, Institut Maria Espinalt 13%, Can Felipa (social services) 13%, Llevant fire station 14%, 30 homes 30% (1% each, about 500 W)",
+        "source": "CEP9, email from César Ochoa, 27 Nov 2026",
+        "shares": {
+          "host": 0.3,
+          "maria_espinalt": 0.13,
+          "can_felipa": 0.13,
+          "bombers_llevant": 0.14,
+          "homes_30": 0.3
+        }
+      },
+      {
+        "id": "roof",
+        "label": "Where the panels are",
+        "reported": "All 108 panels are on the Institut Quatre Cantons roof; Escola Pere IV is not a member",
+        "source": "CEP9, 27 Nov 2026"
+      },
+      {
+        "id": "homes",
+        "label": "Each of the 30 homes",
+        "reported": "400-700 kWh a year, saves EUR 120-140",
+        "source": "CEP9 presentation",
+        "kwh": [
+          400,
+          700
+        ],
+        "eur": [
+          120,
+          140
+        ]
+      },
+      {
+        "id": "surplus",
+        "label": "Solar going to the grid",
+        "reported": "CEP9 reports little surplus (no figure given)",
+        "source": "CEP9, 27 Nov 2026"
+      }
+    ],
+    "not_reported": "Hourly use, solar used per member and money per building are not in CEP9's sources, so they stay modelled: CEP9 has monitoring data but did not share it.",
+    "sections": {
+      "overview": [
+        "plant",
+        "surplus"
+      ],
+      "roof": [
+        "plant",
+        "roof"
+      ],
+      "surplus": [
+        "surplus"
+      ],
+      "neighbours": [
+        "split",
+        "homes"
+      ],
+      "money": [
+        "homes"
+      ],
+      "roi": [
+        "homes"
+      ]
+    }
+  },
+  "_comment_reported": "reported: CEP9's own figures, shown first in every CEP9 section of the Research page with our modelled figure beside them (site_data.json reported, written by step 09 cep9_real_blocks.py, 12 Dec 2026). The modelled side is read from the data by UI/app.js."
 }

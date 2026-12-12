@@ -15,7 +15,8 @@ stay as they are. New fields only, nothing renamed or removed (the website is ed
                   warnings (from examples/cep9_site_text.json, 12 Dec 2026); roof.below_note removed (12 Dec 2026);
                   facts.usable_m2 = roof.usable_m2 (12 Dec 2026); compare_note from cep9_site_text.json, per-home
                   figures from agreed.per_building.homes_30 (12 Dec 2026); kind_label / kind_note on members whose
-                  shown type differs from their use_type (the fire station, 12 Dec 2026)
+                  shown type differs from their use_type (the fire station, 12 Dec 2026); reported (CEP9's own
+                  figures for the Research page, 12 Dec 2026)
   cep9_owner.json real.blocks_not_in_use; real.outline features: in_use, note
 """
 import json
@@ -89,6 +90,8 @@ def refresh_site(site, actual):
             extra = labels.get(r.get("id") or r.get("building_id"))
             if extra:
                 r.update(extra)
+    # 12 Dec 2026: CEP9's reported figures, shown first in every CEP9 section of the Research page
+    site["reported"] = text["reported"]
     # 12 Dec 2026: the reality-check sentence, its per-home figures read from agreed.per_building.homes_30
     site["compare_note"] = fill_compare_note(text["compare_note"], site.get("agreed"))
     site["facts"]["usable_m2"] = {**site["facts"]["usable_m2"], "v": site["roof"]["usable_m2"],

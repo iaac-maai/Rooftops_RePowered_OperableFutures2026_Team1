@@ -1516,9 +1516,71 @@
     document.querySelectorAll("main section[id]").forEach((s) => io.observe(s));
   }
 
+  // 12 Dec 2026: every CEP9 section opens with CEP9's own figures (chip "reported", from site_data.json reported, written
+  // by step 09 from examples/cep9_site_text.json) and our modelled figure beside them (read from the data), with the
+  // difference. Hourly use, solar per member and money per building are not in CEP9's sources: modelled only.
+  function reported(D) {
+    const R = D.reported;
+    if (!R) return;
+    const A = D.agreed || {}, per = A.per_building || {}, h = per.homes_30 || {};
+    const real = (D.roof.variants || []).find((v) => v.actual) || {};
+    const kwh = D.facts.solar_kwh.v;
+    const signed = (x, d = 1) => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x), d);
+    const range = (v, [lo, hi], f) => v >= lo && v <= hi ? "within the reported range"
+      : `${f(Math.abs(v < lo ? lo - v : v - hi))} ${v < lo ? "below" : "above"} the reported range`;
+    const kwhF = (x) => fmt(x) + " kWh", eurF = (x) => "€" + fmt(x);
+    const SHARE_NAME = { host: "Institut Quatre Cantons", maria_espinalt: "Institut Maria Espinalt", can_felipa: "Can Felipa",
+      bombers_llevant: "Llevant fire station", homes_30: "30 homes" };
+    const model = {
+      plant: (r) => [`${fmt(kwh)} kWh a year: East-West, the real ${fmt(real.panels || 108)} panels in blocks B, C and D (${fmt(real.kwp || 58.32, 2)} kWp)`,
+        `${signed(((kwh - r.kwh) / r.kwh) * 100)}% vs. reported`],
+      split: (r) => {
+        const same = Object.entries(r.shares).every(([k, v]) => per[k] && Math.abs(per[k].share - v) < 1e-6);
+        return [Object.keys(r.shares).map((k) => `${SHARE_NAME[k] || k} ${per[k] ? pct(per[k].share) : "—"}`).join(", ") + " (Legal, fixed route)",
+          same ? "same split" : "differs: see the table in Two ways to share"];
+      },
+      roof: () => [`the ${fmt(real.panels || 108)} panels drawn on blocks B, C and D of the Institut Quatre Cantons roof; Escola Pere IV not included`, "same"],
+      homes: (r) => h.per_dwelling_used_kwh == null ? ["—", "not analysed"] : [
+        `${fmt(h.per_dwelling_used_kwh)} kWh, €${fmt(h.per_dwelling_saving_eur)} (€${fmt(h.per_dwelling_saving_with_taxes_eur)} with taxes)`,
+        `kWh: ${range(h.per_dwelling_used_kwh, r.kwh, kwhF)}. Savings: ${range(h.per_dwelling_saving_eur, r.eur, eurF)} (with taxes: ${range(h.per_dwelling_saving_with_taxes_eur, r.eur, eurF)})`],
+      surplus: () => [`${fmt((A.to_grid_kwh / A.generated_kwh) * 100, 1)}% to the grid (${fmt(A.to_grid_kwh)} kWh a year) under CEP9's fixed split`,
+        "no reported figure to compare"],
+    };
+    for (const slot of document.querySelectorAll(".reported-slot")) {
+      const ids = (R.sections || {})[slot.dataset.section] || [];
+      if (!ids.length) continue;
+      slot.replaceChildren();
+      const card = el("div", { class: "card reported-card" }, slot);
+      const head = el("div", { class: "card-head" }, card);
+      const hd = el("div", {}, head);
+      el("span", { class: "eyebrow", text: "Institut Quatre Cantons (CEP9)" }, hd);
+      el("h3", { text: "What CEP9 reports, and our model beside it" }, hd);
+      const wrap = el("div", { class: "table-wrap" }, card);
+      const t = el("table", { class: "reported-table" }, wrap);
+      const hr = el("tr", {}, el("thead", {}, t));
+      for (const x of ["", "Reported", "Modelled", "Difference"]) el("th", { text: x }, hr);
+      const tb = el("tbody", {}, t);
+      for (const id of ids) {
+        const r = R.rows.find((x) => x.id === id);
+        if (!r) continue;
+        const [m, diff] = model[id] ? model[id](r) : ["—", ""];
+        const tr = el("tr", {}, tb);
+        el("th", { text: r.label, scope: "row" }, tr);
+        const c1 = el("td", {}, tr);
+        el("span", { class: "rep-v", text: r.reported }, c1);
+        c1.appendChild(chip({ kind: "reported", src: r.source }));
+        const c2 = el("td", {}, tr);
+        el("span", { class: "rep-v", text: m }, c2);
+        c2.appendChild(chip({ kind: "modelled", src: "our pipeline" }));
+        el("td", { class: "rep-diff", text: diff }, tr);
+      }
+      el("p", { class: "small", text: R.not_reported }, card);
+    }
+  }
+
   function start(D) {
     const sectionIds = {property:"search",siteMap:"s1-map-card",roof:"layoutpick",surplus:"heatmap",hourlyComparison:"production-demand-chart",neighbours:"profiles",match:"match-card",prices:"pricechart",demandBenchmark:"demand-shape-benchmark",money:"money-stats",agreed:"agreed-chart",roi:"roi-chart",sources:"sources-body"};
-    for (const fn of [overview, property, siteMap, roof, surplus, hourlyComparison, neighbours, match, prices, demandBenchmark, money, agreed, roi, sources]) {
+    for (const fn of [overview, reported, property, siteMap, roof, surplus, hourlyComparison, neighbours, match, prices, demandBenchmark, money, agreed, roi, sources]) {
       try { fn(D); } catch (err) {
         console.error(fn.name, err);
         const target = $(sectionIds[fn.name]);
