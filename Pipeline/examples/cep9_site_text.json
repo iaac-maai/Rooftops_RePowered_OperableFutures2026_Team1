@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "The source row for the old demand experiment (Models/model_02_demand/daily_demand_gradient_boosted/) was on the list to remove, but the page still cites it, so it is kept.",
-      "where": "Research tab fixes prompt, task 17; UI/research.html \"earlier demand experiment\" card links its report.json; SOURCES.md \"Hotel demand\" assumption row cites it.",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "Sources: ICGC Territorial LiDAR has no link in SOURCES.md, so key source 7 is shown without one; and the sources on this page (8 Dec export) miss three newer SOURCES.md rows (fire station outline 1,222.1 m², neighbour floor area per Catastro building part, neighbour offices EMAS 79/97/115 kWh/m²).",
       "where": "Project Notes/references/SOURCES.md; UI/data/site_data.json sources (written by step 09 export, not rerun).",
       "next": "Next: team to confirm which is right.",
