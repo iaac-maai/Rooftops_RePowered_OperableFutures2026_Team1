@@ -80,3 +80,9 @@ body{font-size:16px;line-height:1.65}h1,h2{font-weight:400;letter-spacing:-.025e
 .pipe-ai{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:#6b4bc4;color:#fff;font-size:9px;font-weight:700;letter-spacing:.06em;vertical-align:1px}
 @media(max-width:560px){.pipeline{grid-template-columns:1fr}.pipeline li{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}.pipeline .pipe-d,.pipeline .pipe-f{width:100%;padding-left:30px}.pipeline li:not(:last-child)::after{content:"↓";right:auto;left:16px;top:auto;bottom:-15px}}
 .banner-limitation b{color:#5f6f86}.banner-check b{color:var(--assumption)}.banner-date{display:block;margin-top:3px;font-size:.72rem;color:#8a9b8e}
+/* 12 Dec 2026: every studied building as a compact card, worked examples first */
+.bcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:12px}
+.bcard{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border:1px solid #dfe9df;border-radius:8px;background:#fff;color:#244a3b;text-align:left;cursor:pointer;font:inherit}
+.bcard b{font-size:13px;line-height:1.25}.bcard small{font-size:11px;line-height:1.3;color:#70887a}.bcard[hidden]{display:none}
+.bcard-tag{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8a9b8e}.bcard-tag.worked{color:#9a6f1c}
+.bcard[aria-pressed=true]{border-color:#173e34;box-shadow:0 0 0 1px #173e34;background:#f2f7f1}

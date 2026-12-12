@@ -158,34 +158,93 @@
   function addrKey(t) { return norm(t).split(" ").filter((w) => w && !ADDR_SKIP.has(w)).join(" "); }
   const USE = { "4_3_publicServices": "Public services", "4_1_office": "Office", "1_residential": "Residential", "3_industrial": "Industrial", "4_2_retail": "Retail" };
 
+  // 12 Dec 2026: the two project names used everywhere on this page (the Research tab is the research, not one building)
+  const PROJECT = { cep9: "Institut Quatre Cantons (CEP9)", a160: "A160 (Almogàvers 160)" };
+  const NOT_ANALYSED = "not analysed for this building";
+  // a polygon's area in m² from lon/lat rings (local flat projection; good to well under 1% at this size)
+  function ringArea(ring) {
+    const lat0 = ring.reduce((a, q) => a + q[1], 0) / ring.length, kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
+    let a = 0;
+    for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; a += p[0] * kx * q[1] * ky - q[0] * kx * p[1] * ky; }
+    return Math.abs(a) / 2;
+  }
+  function outlineArea(fc) {
+    let a = 0;
+    for (const f of (fc && fc.features) || []) {
+      const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
+      for (const p of polys) a += ringArea(p[0]) - p.slice(1).reduce((t, h) => t + ringArea(h), 0);
+    }
+    return a || null;
+  }
+
+  // Step 1 (12 Dec 2026): every property we studied, from data/buildings.json: the 5 worked examples first, then the
+  // screening buildings. CEP9 and A160 have a step 01 record in site_data.json; the others show what their
+  // <id>_owner.json / <id>_case.json hold, and "—" with "not analysed for this building" for the rest.
   function property(D) {
     const S = D.step01 || { properties: [], gaps: [] };
-    const known = S.properties;
+    const recs = { cep9: S.properties.find((r) => r.refcat === "3241428DF3834A"), a160: S.properties.find((r) => r.refcat === "2635601DF3823F") };
     const dl = $("known-props"), kb = $("known-buttons"), msg = $("search-msg"), card = $("prop-card");
-    for (const r of known) {
-      el("option", { value: r.query }, dl);
-      const b = el("button", { type: "button", class: "pill", text: (r.query || r.catastro_address).replace(/, Barcelona$/, "") }, kb);
-      b.addEventListener("click", () => { $("addr").value = r.query; show(r); });
-    }
+    const ORDER = ["cep9", "esc_pereiv", "esc_bogatell", "p180", "a160"];
+    let list = [];
+    const nameOf = (b) => PROJECT[b.id] || b.name;
+    fetch("data/buildings.json").then((r) => r.json()).then((B) => {
+      list = B.buildings.slice().sort((a, b) => (b.showcase - a.showcase) || ((ORDER.indexOf(a.id) + 99) % 99 - (ORDER.indexOf(b.id) + 99) % 99));
+      kb.replaceChildren();
+      kb.className = "bcards";
+      for (const b of list) {
+        el("option", { value: nameOf(b) }, dl);
+        const c = el("button", { type: "button", class: "bcard", "data-id": b.id, "aria-pressed": "false" }, kb);
+        el("b", { text: nameOf(b) }, c);
+        el("span", { class: "bcard-tag" + (b.showcase ? " worked" : ""), text: b.showcase ? "Worked example" : "Screening only" }, c);
+        el("small", { text: b.address }, c);
+        c.addEventListener("click", () => { $("addr").value = nameOf(b); pick(b); });
+      }
+      pick(list.find((b) => b.id === "cep9") || list[0]);
+    }).catch(() => { msg.textContent = "The list of studied buildings (data/buildings.json) could not be loaded."; });
+
     function field(dlist, k, v, src) {
       const box = el("div", {}, dlist);
       el("dt", { text: k }, box);
       const dd = el("dd", {}, box);
-      dd.appendChild(document.createTextNode(v == null || v === "" ? "–" : v));
-      if (src) el("small", { text: src }, dd);
+      const none = v == null || v === "";
+      dd.appendChild(document.createTextNode(none ? "—" : v));
+      if (none) el("small", { text: NOT_ANALYSED }, dd);
+      else if (src) el("small", { text: src }, dd);
     }
-    function show(r) {
+    function pick(b) {
+      for (const c of kb.children) c.setAttribute("aria-pressed", String(c.dataset.id === b.id));
       card.hidden = false;
-      $("prop-title").textContent = r.query + " · " + (r.analysed ? "full roof assessment" : "building outline only");
-      const f = $("prop-facts"), fd = $("prop-detail-facts");
-      f.replaceChildren(); fd.replaceChildren();
+      $("prop-title").textContent = nameOf(b) + " · " + (b.showcase ? "worked example" : "screening only");
+      const f = $("prop-facts"), fd = $("prop-detail-facts"), w = $("prop-warn");
+      f.replaceChildren(); fd.replaceChildren(); w.replaceChildren();
+      if (recs[b.id]) { $("prop-chip").dataset.kind = "measured"; $("prop-chip").textContent = "measured · Catastro, ICGC"; showStep01(recs[b.id], b); return; }
+      $("prop-chip").dataset.kind = "modelled";
+      $("prop-chip").textContent = "modelled · " + b.id + "_owner.json";
+      const files = [fetch(`data/${b.id}_owner.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`data/${b.id}_case.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)];
+      Promise.all(files).then(([o, k]) => {
+        if (kb.querySelector('[aria-pressed="true"]')?.dataset.id !== b.id) return;   // another building was picked meanwhile
+        const area = o ? outlineArea(o.outline) : null;
+        const src = o && o.roof_source === "pvgis_only" ? "PVGIS only (no LiDAR scan for this roof)" : o ? "ICGC LiDAR roof scan, building outline, PVGIS" : null;
+        field(f, "Address", b.address, "data/buildings.json");
+        field(f, "Address in Catastro", null);
+        field(f, "Building type", b.kind, "data/buildings.json");
+        field(f, "Building height", null);
+        field(f, "Roof area", area ? "about " + fmt(area, 0) + " m²" : null, `the building outline in ${b.id}_owner.json`);
+        field(f, "Usable roof for panels", o && o.usable_m2 != null ? fmt(o.usable_m2, 0) + " m²" : null, "step 02, " + b.id + "_owner.json");
+        field(f, "Roof shape", null);
+        field(f, "Sources", src, k ? `${b.id}_owner.json, ${b.id}_case.json` : `${b.id}_owner.json`);
+        if (o && o.note) el("p", { class: "small", text: o.note }, w);
+        if (b.pending) el("p", { class: "small", text: "Pending: " + b.pending }, w);
+      });
+    }
+    function showStep01(r, b) {
+      const f = $("prop-facts"), fd = $("prop-detail-facts"), w = $("prop-warn");
       const rf = r.roof || {};
-      // 8 Dec 2026: the address the user typed and Catastro's, both on the card when they differ
       const typed = r.typed_address || (/^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(r.query || "") ? null : r.query);
-      if (typed && r.catastro_address && addrKey(typed) !== addrKey(r.catastro_address)) {
-        field(f, "Address you typed", typed, r.typed_address_source || "your search");
-        field(f, "Address in Catastro", r.catastro_address, "Catastro: same plot, the address Catastro lists");
-      } else field(fd, "Address in Catastro", r.catastro_address, "Catastro");
+      // both addresses on the card (Data gaps: resolved 8 Dec 2026)
+      field(f, "Address", typed || b.address, r.typed_address_source || "your search");
+      field(f, "Address in Catastro", r.catastro_address, "Catastro: same plot, the address Catastro lists");
       field(fd, "Cadastral reference", r.refcat, "Catastro");
       field(fd, "Coordinates", r.lat != null ? `${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}` : null, r.geocoder ? "geocoder: " + r.geocoder : "");
       field(fd, "Year built", r.year_built, "Catastro");
@@ -195,53 +254,52 @@
       field(f, "Roof area", r.footprint_area_m2 != null ? fmt(r.footprint_area_m2, 0) + " m²" : null, r.footprint_source === "lidar" ? "traced from LiDAR (no building in Catastro)" : "Catastro");
       field(fd, "LiDAR sheets", (r.lidar_tiles || []).map((t) => (t.match(/1km(\d+)/) || [, t])[1]).join(", "), "ICGC Territorial LiDAR");
       field(f, "Roof shape", r.flat_roof == null ? null : (r.flat_roof ? "flat" : "sloped") + (rf.flat_share != null ? `: ${pct(rf.flat_share)} of cells under 5°, median slope ${fmt(rf.median_slope_deg, 1)}°` : ""), "modelled from LiDAR");
+      field(f, "Sources", "Catastro INSPIRE, ICGC LiDAR" + (r.heritage_source ? ", Open Data BCN heritage catalogue" : ""), "step 01 record in site_data.json");
       field(fd, "Roof height range", rf.roof_height_min != null ? `${fmt(rf.roof_height_min, 1)} to ${fmt(rf.roof_height_max, 1)} m` : null, "LiDAR");
-      // 8 Dec 2026: the Open Data BCN heritage catalogue (step01 heritage.py); heritage_level is new
-      field(fd, "Heritage protected", r.heritage_protected == null ? (r.heritage_level ? `no, but ${r.heritage_level}` : "unknown, not checked yet")
+      field(fd, "Heritage protected", r.heritage_protected == null ? (r.heritage_level ? `no, but ${r.heritage_level}` : null)
         : (r.heritage_protected ? `yes${r.heritage_level ? ": level " + r.heritage_level : ""}` : (r.heritage_level ? `no, but inside ${r.heritage_level}` : "no, not in the catalogue")),
-        r.heritage_source ? "Open Data BCN heritage catalogue (CC BY 4.0)" : "see gaps below");
-      // 8 Dec 2026: every other building Catastro has on this plot (step01 plot_buildings, new field)
+        r.heritage_source ? "Open Data BCN heritage catalogue (CC BY 4.0)" : "");
       const others = (r.plot_buildings || []).filter((x) => !x.picked);
       if (others.length) field(fd, "Other buildings on this plot", others.map((x) =>
         `${x.id}: ${x.area_m2 != null ? fmt(x.area_m2, 0) + " m²" : "no outline"}${x.height_m != null ? `, ${fmt(x.height_m, 1)} m high` : ""}`).join("; "), "Catastro");
-      const w = $("prop-warn");
-      w.replaceChildren();
       for (const t of r.warnings || []) {
-        const b = el("div", { class: "banner" }, w);
-        el("b", { text: "Check" }, b);
-        const sp = el("span", {}, b);
+        const bx = el("div", { class: "banner" }, w);
+        el("b", { text: "Check" }, bx);
+        const sp = el("span", {}, bx);
         sp.appendChild(document.createTextNode(t + " "));
         el("em", { class: "next", text: "Check the roof constraints and layout notes before relying on this estimate." }, sp);
       }
-      if (!r.analysed) {
-        const b = el("div", { class: "banner" }, w);
-        el("b", { text: "Check" }, b);
-        const sp = el("span", {}, b);
-        sp.appendChild(document.createTextNode("Only the building outline is available for this location. "));
-        el("em", { class: "next", text: "Solar and sharing estimates are not available for this building yet. Case study: " + D.meta.case + "." }, sp);
-      }
       if (r.about) el("p", { class: "small", text: r.about }, w);
     }
+    // the search box filters the list by name or address; Look up opens the first building left
+    const matches = (b, q) => q.split(" ").filter(Boolean).every((wd) => norm(nameOf(b) + " " + b.name + " " + b.address).includes(wd));
+    $("addr").addEventListener("input", () => {
+      const q = norm($("addr").value);
+      let n = 0;
+      for (const c of kb.children) { const b = list.find((x) => x.id === c.dataset.id); const ok = !q || matches(b, q); c.hidden = !ok; n += ok; }
+      msg.textContent = q && !n ? "No studied building matches. The list shows every building we studied." : "";
+    });
     $("search").addEventListener("submit", (e) => {
       e.preventDefault();
       const q = norm($("addr").value);
-      if (!q) { msg.textContent = "Enter an address or choose a listed building."; return; }
-      const hit = known.find((r) => [r.query, r.catastro_address, r.refcat].some((t) => norm(t).includes(q) || q.includes(norm(t))))
-        || known.find((r) => q.split(" ").filter((w) => w.length > 2).every((w) => norm(r.query + " " + r.catastro_address).includes(w)));
-      if (hit) { msg.textContent = ""; show(hit); return; }
+      if (!q) { msg.textContent = "Type a name or an address, or choose a building below."; return; }
+      const hit = list.find((b) => matches(b, q));
+      if (hit) { msg.textContent = ""; pick(hit); return; }
       card.hidden = true;
-      msg.textContent = "This demo contains results only for the listed case studies. Choose one above to explore its estimates.";
+      msg.textContent = "No studied building matches. This page shows only the 14 buildings we studied; searching does not start a new assessment.";
     });
+    gapsTable(S.gaps);
+  }
+
+  function gapsTable(gaps) {
     const g = $("gaps-table");
     const hr = el("tr", {}, el("thead", {}, g));
     for (const h of ["Gap", "Where it stands", "What to do next"]) el("th", { text: h }, hr);
     const tb = el("tbody", {}, g);
-    for (const x of S.gaps) {
+    for (const x of gaps) {
       const r = el("tr", {}, tb);
       el("td", { text: x.gap }, r); el("td", { text: x.status }, r); el("td", { text: x.next }, r);
     }
-    const first = known.find((r) => r.analysed) || known[0];
-    if (first) { $("addr").value = first.query; show(first); }
   }
 
   // Step 01: where the host and participant buildings are, on a street map
