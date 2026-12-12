@@ -1334,6 +1334,9 @@
       }
     }
     trackSteps();
+    // the charts above change the page's height: go to the asked-for section again once they are drawn
+    const asked = location.hash && document.getElementById(location.hash.slice(1));
+    if (asked) requestAnimationFrame(() => asked.scrollIntoView());
   }
 
   if (window.SITE_DATA) start(window.SITE_DATA);

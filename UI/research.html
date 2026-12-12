@@ -25,6 +25,12 @@
       // 10 Dec 2026: the menu's #links add no browser history, so Back leaves the building as on the other tabs
       else if (a && a.getAttribute('href').startsWith('#')) { e.preventDefault(); location.replace(a.getAttribute('href')); }
     });
+    // 12 Dec 2026: the owner page's links to research.html#<anchor> open the Research tab and send the anchor here
+    window.addEventListener('message', e => {
+      const id = e.origin === location.origin && e.data && e.data.researchAnchor;
+      const t = id && document.getElementById(id);
+      if (t) { history.replaceState(null, '', '#' + id); t.scrollIntoView(); }
+    });
   }
 </script>
 </head>
