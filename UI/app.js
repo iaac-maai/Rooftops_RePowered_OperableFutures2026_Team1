@@ -321,8 +321,8 @@
     bombers_llevant: { color: "#3fcf74", name: "Llevant fire station" },
     homes_30: { color: "#5b1a8f", name: "30 homes" },
   };
-  function icgcMap(id) {
-    const map = L.map(id, { scrollWheelZoom: false });
+  function icgcMap(id, opts = {}) {
+    const map = L.map(id, { scrollWheelZoom: false, ...opts });
     L.tileLayer("https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wmts/topografic-gris/MON3857NW/{z}/{x}/{y}.png", {
       maxZoom: 20, maxNativeZoom: 19,
       attribution: 'Base map &copy; <a href="https://www.icgc.cat/">Institut Cartogràfic i Geològic de Catalunya</a> (CC BY 4.0)',
@@ -1005,36 +1005,44 @@
       el("div", { class: "meta", text: (b.id === "host" ? "Host · " : (b.distance_label === "location private" ? "location private · " : b.distance_label + " away · ")) + b.kind + " · " + (b.source.startsWith("proxy") ? "estimated use" : b.source) }, t);
       el("div", { class: "num", text: fmt(b.yearly_kwh) + " kWh/yr" }, r);
     });
-    // map
-    const H0 = D.host_latlon;
-    const C = D.candidates;
-    const toXY = (lat, lon) => [(lon - H0[1]) * 111320 * Math.cos((H0[0] * Math.PI) / 180), (lat - H0[0]) * 110540];
-    const all = C.map((c) => ({ ...c, xy: toXY(c.lat, c.lon) }));
-    const pts = all.filter((p) => p.distance_m <= D.max_distance_m * 2.5);       // far ones are listed below instead
-    const far = all.filter((p) => p.distance_m > D.max_distance_m * 2.5);
-    const reach = Math.max(D.max_distance_m * 1.15, ...pts.map((p) => Math.hypot(...p.xy))) + 20;
-    const S = 300, k = S / 2 / reach;
-    const f = frame($("map"), S, S, { l: 0, r: 0, t: 0, b: 0 });
-    el("circle", { cx: S / 2, cy: S / 2, r: D.max_distance_m * k, fill: css("--accent-soft"), stroke: css("--accent"), "stroke-dasharray": "4 4" }, f.svg);
-    el("text", { x: S / 2 + D.max_distance_m * k * 0.71 + 4, y: S / 2 - D.max_distance_m * k * 0.71, text: D.max_distance_m + " m" }, f.svg);
-    const joined = B.map((b) => b.id);
-    for (const p of pts) {
-      const x = S / 2 + p.xy[0] * k, y = S / 2 - p.xy[1] * k;
-      const i = joined.indexOf(p.building_id);
-      const c = i >= 0 ? colors[i] : css("--grid-ink");
-      el("line", { x1: S / 2, y1: S / 2, x2: x, y2: y, stroke: c, "stroke-width": 1, opacity: i >= 0 ? 0.8 : 0.4 }, f.svg);
-      const dot = el("circle", { cx: x, cy: y, r: 7, fill: c, stroke: css("--panel"), "stroke-width": 2 }, f.svg);
-      if (i >= 0) el("text", { x: x + 10, y: y + 4, text: p.building_id.replace(/_/g, " ") }, f.svg);
-      dot.addEventListener("pointermove", (evt) => showTip(evt, p.building_id.replace(/_/g, " "), [{ value: p.distance_m + " m", label: p.use_type + " · " + (i >= 0 ? "joins" : "too far") }]));
-      dot.addEventListener("pointerleave", hideTip);
-    }
-    el("rect", { x: S / 2 - 8, y: S / 2 - 8, width: 16, height: 16, rx: 3, fill: colors[0], stroke: css("--panel"), "stroke-width": 2 }, f.svg);
-    el("text", { x: S / 2 + 12, y: S / 2 + 18, text: "host" }, f.svg);
-    const out = all.filter((p) => p.distance_m > D.max_distance_m);
-    const how = [...new Set(C.map((c) => c.distance_source).filter(Boolean))];
-    $("map-note").textContent = "Dots at each building's position; buildings whose location is private are drawn at the host. Distances: " +
-      (how.length ? how.join("; ") : "between building centres") + " (see the member list's notes). Hover a dot for details. " +
-      (out.length ? "Too far (grey" + (far.length ? ", or off the plan" : "") + "): " + out.map((p) => p.building_id.replace(/_/g, " ") + " " + p.distance_m + " m").join(", ") + "." : "");
+    reachMap();
+  }
+
+  // 12 Dec 2026: "Within reach" is a street map like Step 1's (ICGC base map): the Institut's outline and the real
+  // outlines of Can Felipa, the Llevant fire station and Institut Maria Espinalt (data/cep9_sharing.geojson), in the
+  // owner tabs' map colours, the tool's default 100 m reach, labels pushed away from the group's centre so they do not
+  // overlap. The 30 homes have no marker: their locations are private.
+  function reachMap() {
+    const note = $("map-note");
+    note.textContent = "The 30 homes' locations are private. CEP9 itself shares up to 2 km.";
+    if (!window.L) { $("reach-map").textContent = "The street map could not load (Leaflet unavailable)."; return; }
+    fetch("data/cep9_sharing.geojson").then((r) => r.json()).then((G) => {
+      const map = icgcMap("reach-map", { zoomSnap: 0.25 });
+      map.fitBounds(L.geoJSON(G).getBounds(), { paddingTopLeft: [110, 50], paddingBottomRight: [70, 50] });    // a view first: Leaflet draws shapes only on a map with one
+      const layer = L.featureGroup().addTo(map);
+      const shapes = G.features.map((f) => {
+        const p = f.properties, host = p.role === "host";
+        const col = host ? HOST_MAP : (MEMBER[p.id] || {}).color || NOT_PARTNER;
+        const traced = p.footprint_source === "lidar";
+        const name = host ? PROJECT.cep9 : (MEMBER[p.id] || {}).name || p.name;
+        const g = L.geoJSON(f, { style: { color: col, weight: 2, fillColor: col, fillOpacity: 0.4, dashArray: traced ? "5 4" : null } })
+          .bindPopup(`${name}<br>${p.refcat || "no cadastral ref"} · footprint: ${traced ? "LiDAR trace" : p.footprint_source}`).addTo(layer);
+        return { g, name, host, col };
+      });
+      const centre = layer.getBounds().getCenter();
+      for (const s of shapes) {
+        const c = s.g.getBounds().getCenter(), dx = c.lng - centre.lng, dy = c.lat - centre.lat;
+        // the host label goes left (Can Felipa, 10 m away, sits just south-east of it, its label below); the others
+        // above or below, away from the group's centre, so no label runs off the map's sides
+        const dir = s.host ? "left" : dy < 0 ? "bottom" : "top";
+        L.marker(c, { opacity: 0, interactive: false, keyboard: false })
+          .bindTooltip(s.name, { permanent: true, direction: dir, className: "map-label", offset: { left: [-6, 0], right: [6, 0], top: [0, -6], bottom: [0, 6] }[dir] }).addTo(map);
+      }
+      const h = shapes.find((s) => s.host);
+      if (h) L.circle(h.g.getBounds().getCenter(), { radius: 100, color: css("--ink-3"), weight: 1.5, dashArray: "4 4", fill: false, interactive: false }).addTo(map);
+      mapLegend($("reach-legend"), [["", HOST_MAP, PROJECT.cep9 + " (host)"],
+        ...shapes.filter((s) => !s.host).map((s) => ["", s.col, s.name]), ["ring", "", "100 m: the tool's default reach"]]);
+    }).catch((err) => { console.error("reachMap", err); $("reach-map").textContent = "data/cep9_sharing.geojson could not be loaded."; });
   }
 
   function prices(D) {
