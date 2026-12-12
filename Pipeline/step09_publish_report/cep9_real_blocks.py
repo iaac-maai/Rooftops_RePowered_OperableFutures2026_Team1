@@ -12,7 +12,8 @@ wording. The real numbers (108 panels, 58.32 kWp, 73,750 kWh/yr, the 30/13/13/14
 stay as they are. New fields only, nothing renamed or removed (the website is edited in parallel):
 
   site_data.json  roof.variants[actual]: blocks_not_in_use; traced[].in_use, traced[].block, traced[].note;
-                  warnings (from examples/cep9_site_text.json, 12 Dec 2026); roof.below_note removed (12 Dec 2026)
+                  warnings (from examples/cep9_site_text.json, 12 Dec 2026); roof.below_note removed (12 Dec 2026);
+                  facts.usable_m2 = roof.usable_m2 (12 Dec 2026)
   cep9_owner.json real.blocks_not_in_use; real.outline features: in_use, note
 """
 import json
@@ -64,6 +65,10 @@ def refresh_site(site, actual):
     # gone: the money sections use the East-West rerun on the real 108 panels (8 Dec 2026).
     site["warnings"] = text["warnings"]
     site["roof"].pop("below_note", None)
+    # 12 Dec 2026: the Overview's usable roof is the current roof run's (roof.usable_m2, block-first LiDAR run), not
+    # the old step 02 south-row run (577.2 m2)
+    site["facts"]["usable_m2"] = {**site["facts"]["usable_m2"], "v": site["roof"]["usable_m2"],
+                                  "note": "step 02, block-first East-West rules"}
     for path, value in TEXT.items():
         if path[0] == "sources_row":
             for sec in site.get("sources", []):

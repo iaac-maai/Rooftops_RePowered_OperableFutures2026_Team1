@@ -153,6 +153,7 @@
       ["Solar generated each year", F.solar_kwh, fmt(F.solar_kwh.v), "kWh"],
       ["Used by the host alone", F.host_self_share, pct(F.host_self_share.v), ""],
       ["Used with neighbours", F.shared_used_share, pct(F.shared_used_share.v), ""],
+      ["Usable roof for panels", F.usable_m2, fmt(F.usable_m2.v), "m²"],
     ];
     const host = $("hero-stats");
     for (const [label, f, value, unit] of stats) {

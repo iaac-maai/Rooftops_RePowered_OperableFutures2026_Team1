@@ -410,7 +410,8 @@ def main():
         "kwp": fact(yl["kwp"], "modelled", "step 03", "kWp", "ICGC LiDAR + PVGIS typical year"),
         "solar_kwh": fact(yl["yearly_kwh"], "modelled", "step 03", "kWh/yr", "PVGIS typical year"),
         "kwh_per_kwp": fact(yl["kwh_per_kwp"], "modelled", "step 03", "kWh/kWp"),
-        "usable_m2": fact(y.get("usable_area_m2"), "modelled", "step 02", "m²", "ICGC LiDAR"),
+        # 12 Dec 2026: the same field as roof.usable_m2 below (the roof run), not the hourly run's old south-row area
+        "usable_m2": fact(ry.get("usable_area_m2"), "modelled", "step 02", "m²", "step 02, block-first East-West rules"),
         "host_use_kwh": fact(hs["host_demand_kwh"], "assumption", "step 05", "kWh/yr",
                              args.host_use_note),
         "host_self_share": fact(hs["self_consumption_ratio"], "modelled", "step 04"),

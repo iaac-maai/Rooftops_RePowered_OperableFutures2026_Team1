@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "Two usable roof areas for Institut Quatre Cantons (CEP9): 577.2 m² and 896.8 m².",
-      "where": "UI/data/site_data.json facts.usable_m2 = 577.2 (step 02, ICGC LiDAR); site_data.json roof.usable_m2 = 896.8 (current layouts).",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "Two answers for what each of the 30 homes gets under CEP9's split: 681 kWh, €80 (€102 with taxes) in the reality-check sentence, and 654 kWh, €77 (€97 with taxes) in the table above it.",
       "where": "UI/data/site_data.json compare_note (export_site_data.py --compare-note, older run); site_data.json agreed.per_building.homes_30 per_dwelling_used_kwh / per_dwelling_saving_eur / per_dwelling_saving_with_taxes_eur.",
       "next": "Next: team to confirm which is right.",
