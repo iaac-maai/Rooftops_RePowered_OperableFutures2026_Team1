@@ -99,3 +99,9 @@ body{font-size:16px;line-height:1.65}h1,h2{font-weight:400;letter-spacing:-.025e
 .profile-note{margin-top:8px;color:#7a8d80;font-size:11px;line-height:1.45}.profile-day-options{margin:10px 0 4px}
 .comparison-row.stacked .comparison-track{display:flex}.comparison-row.stacked .comparison-bar{border-radius:0;flex:none}.comparison-row.pick .comparison-label{font-weight:700;color:#244a3b}
 #reach-map{height:340px;border:1px solid var(--rule);border-radius:var(--radius);background:var(--paper-2);z-index:0}#reach-map.dark-tiles .leaflet-tile-pane{filter:invert(.9) hue-rotate(180deg) brightness(.9)}
+/* 12 Dec 2026: sources as a list: name as the link, organisation and date in grey, one sentence, the rest in a drop-down */
+.src-list{display:grid;gap:12px;margin:10px 0 18px}.src{padding:10px 0;border-bottom:1px solid var(--rule)}
+.src-name{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.92rem;font-weight:700}.src-name a{color:#285a45}
+.src-meta{display:block;margin-top:2px;color:#8a9b8e;font-size:.74rem;overflow-wrap:anywhere}.src-backs{margin:4px 0 0;font-size:.86rem;color:var(--ink-2)}
+.src-group{margin:8px 0;border:1px solid var(--rule);border-radius:8px;padding:10px 14px;background:var(--paper)}.src-group>summary{cursor:pointer;font-weight:700;color:#315d47}
+.src-key{border-top:2px solid #d6a649;padding-top:6px}

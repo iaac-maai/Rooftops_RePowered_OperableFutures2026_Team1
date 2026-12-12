@@ -1357,20 +1357,130 @@ discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
     draw();
   }
 
+  // ---- Sources (12 Dec 2026) ----------------------------------------------------------------------------------
+  // The rows still come from Project Notes/references/SOURCES.md (site_data.json sources, via step 09); this page only
+  // regroups them: 12 key sources on top, then one closed drop-down per topic. Each source: its name as the link, the
+  // organisation and date in grey (else the link's site and "n.d."), one short sentence of what it backs up, the rest
+  // under "More about this source".
+  const KEY_SOURCES = [
+    { name: "CEP9 Poblenou energy community presentation", org: "CEP9 / elpoblenou.cat", date: "Oct 2024", url: "https://elpoblenou.cat/wp-content/uploads/2024/10/presentacio-CEP9_v2.pptx.pdf",
+      backs: "The real plant: 108 panels, 58.32 kWp, about 73,750 kWh a year, and its members.", match: /^CEP9 Poblenou energy community presentation/ },
+    { name: "CEP9, email from César Ochoa (chair of CEP9)", org: "CEP9", date: "27 Nov 2026 · private, not published", url: null,
+      backs: "CEP9's fixed split (30/13/13/14/30) and where the panel blocks are.", match: /^\[CEP9, 27 Nov 2026\]/ },
+    { name: "RD 244/2019 shared self-consumption, consolidated text", org: "BOE", date: "consolidated text", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2019-5089",
+      backs: "The legal route: collective self-consumption with agreed shares.", match: /^RD 244\/2019, consolidated text/ },
+    { name: "Orden TED/1247/2021 (hourly coefficients)", org: "BOE", date: "16 Nov 2021", url: "https://www.boe.es/boe/dias/2021/11/16/pdfs/BOE-A-2021-18706.pdf",
+      backs: "Shares that change hour by hour are allowed.", match: /^Hourly coefficients are legal/, keepRow: true },
+    { name: "Guía profesional de tramitación del autoconsumo colectivo v2.1", org: "IDAE", date: "Jul 2024", url: null,
+      backs: "Collective self-consumption needs a net generation meter.", match: /^\[IDAE Guía Autoconsumo Colectivo\]/ },
+    { name: "PVGIS non-interactive API", org: "European Commission, Joint Research Centre", date: "n.d.", url: "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+      backs: "Hour-by-hour solar for a typical year.", match: /^PVGIS non-interactive API/ },
+    { name: "ICGC Territorial LiDAR, 3rd coverage 2021-2023", org: "Institut Cartogràfic i Geològic de Catalunya", date: "2021-2023", url: null,
+      backs: "Roof shape, obstacles and shade from nearby buildings.", match: null },
+    { name: "Catastro INSPIRE Buildings WFS", org: "Dirección General del Catastro", date: "n.d.", url: "https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx",
+      backs: "Building outlines, building parts and floors.", match: /^Catastro Consulta_DNPRC/ },
+    { name: "Consums Energètics Edificis 2008-2018", org: "Ajuntament de Barcelona", date: "Feb 2020", url: null,
+      backs: "2018 electricity use by type of municipal building (the members' yearly use).", match: /^\[Consums Energètics Edificis 2008-2018\]/ },
+    { name: "EMAS VOPI4 Declaración ambiental 2024, p. 75", org: "Generalitat de Catalunya", date: "2024", url: "https://www.gencat.cat/mediamb/declaracions_ambientals/ES-CAT-000320.pdf",
+      backs: "Office electricity per m² (79 / 97 / 115 kWh/m², low / base / high).", match: /^\[EMAS VOPI4 offices\]/ },
+    { name: "GoiEner smart meter data", org: "Scientific Data", date: "2024", url: "https://www.nature.com/articles/s41597-023-02846-0",
+      backs: "Hourly demand shapes by building type.", match: /^GoiEner smart meters data, Scientific Data/ },
+    { name: "REE REData API (PVPC prices 2023-2025)", org: "Red Eléctrica", date: "2023-2025 data", url: "https://www.ree.es/es/apidatos",
+      backs: "Hourly regulated (PVPC) prices for 2023, 2024 and 2025.", match: /^\[REE\]/ },
+  ];
+  // not behind any number on the site (12 Dec 2026); kept in SOURCES.md
+  const DROP_SOURCES = [/^\[Forbes España\]/, /^Merca2/, /^\[Modo Energy\]/, /^OMIEData/, /^Hugging Face: hsilvosa/, /^Acciona: SelvaMar/,
+    /^Aretian/, /^Madrid open data/, /^\(Legacy placement\)/, /^CEP9 plant size: our 85-panel/];
+  const SOURCE_GROUPS = [
+    ["laws", "Energy sharing laws and rules"], ["prices", "Electricity prices and tariffs"], ["demand", "Building demand and demand scenarios"],
+    ["roofs", "Roofs, buildings and solar"], ["costs", "Costs and investment"], ["battery", "Battery options (kept for reference)"],
+    ["context", "CEP9 and Barcelona context"], ["assumptions", "Our assumptions"]];
+  function sourceGroup(title, name) {
+    if (/^Electricity prices|^Prices we computed/.test(title)) return "prices";
+    if (/^Batteries/.test(title)) return "battery";
+    if (/^Law/.test(title)) return "laws";
+    if (/^Demand datasets/.test(title)) return "demand";
+    if (/^Assumptions/.test(title)) return /^(Legal route|Hourly coefficients are legal|No member cap on the legal route|No B\+C)/.test(name) ? "laws" : "assumptions";
+    if (/^Costs/.test(title)) return /compensación\]/.test(name) ? "laws" : "costs";
+    if (/^Surplus/.test(title)) return /^\[Breno photo check/.test(name) ? "roofs" : /^Madrigal/.test(name) ? "laws" : "context";
+    if (/^Datasets we could use/.test(title)) return /heritage/i.test(name) ? "roofs" : /^Reonic/.test(name) ? "battery" : /^(APPA|NREL)/.test(name) ? "costs" : "demand";
+    if (/^Test sites/.test(title)) return /^(Open Data BCN: electricity|Building Data Genome)/.test(name) ? "demand" : "context";
+    if (/^Schools and sports/.test(title)) return /^(\[ICAEN|Pools)/.test(name) ? "demand" : "roofs";
+    return "context";
+  }
+  const MONTH_RE = /\b(?:\d{1,2} )?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (?:19|20)\d{2}\b|\b(?:19|20)\d{2}(?:-(?:19|20)\d{2})?\b/;
+  const noUrls = (t) => t.replace(/https?:\/\/\S+/g, "").replace(/\s{2,}/g, " ").trim();
+  const siteOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+  function firstSentence(t) {
+    const m = /^(.{20,}?[.;])\s+(?=[A-Z(])/.exec(t);
+    return m ? [m[1], t.slice(m[0].length)] : [t, ""];
+  }
+  function parseSource(title, header, row) {
+    const box = document.createElement("div");
+    box.innerHTML = row[0];
+    const link = box.querySelector("a[href]");
+    const full = box.textContent.trim();
+    // a link whose text is only an identifier (doi:..., a URL): the name is the rest of the cell (authors and title)
+    const idLink = link && /^(doi:|https?:)/i.test(link.textContent.trim());
+    let name = noUrls((link && !idLink ? link.textContent : full.replace(idLink ? link.textContent : "", "")).replace(/^\[[^\]]+\]\s*/, "").replace(/\*/g, "")).replace(/[\s.,]+$/, "");
+    const three = header.length >= 3;
+    const assumption = /^Assumption/.test(header[0]);
+    const cell = (i) => { const d = document.createElement("div"); d.innerHTML = row[i] || ""; return d; };
+    const body = cell(1);
+    for (const a of body.querySelectorAll("a[href]")) if (/^https?:/.test(a.textContent.trim())) a.textContent = siteOf(a.href) || "link";
+    const [backs, rest] = firstSentence(noUrls(body.textContent.trim()));
+    let meta;
+    if (assumption) meta = "ASSUMPTION · " + noUrls(cell(2).textContent.trim());
+    else if (three) meta = "computed by us · " + noUrls(cell(2).textContent.trim());
+    else {
+      const org = idLink ? name.split("(")[0].trim().replace(/,$/, "") : /^[^:]{3,60}:/.test(name) ? name.split(":")[0]
+        : siteOf(link && link.href) || (/^(Breno|Our own|Same five)/.test(name) ? "Rooftops (Re)Powered team" : "no link");
+      meta = `${org} · ${(MONTH_RE.exec(full) || ["n.d."])[0]}`;
+    }
+    return { name, url: link ? link.href : null, meta, backs, rest: rest ? body.innerHTML : "", assumption, raw: full };
+  }
+  function sourceItem(parent, x) {
+    const it = el("div", { class: "src" + (x.assumption ? " src-assumption" : "") }, parent);
+    const head = el("div", { class: "src-name" }, it);
+    if (x.assumption) el("span", { class: "chip", "data-kind": "assumption", text: "assumption" }, head);
+    if (x.url) el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: x.name }, head);
+    else el("b", { text: x.name }, head);
+    el("small", { class: "src-meta", text: x.meta }, it);
+    el("p", { class: "src-backs", text: x.backs }, it);
+    if (x.rest || x.more) {
+      const d = el("details", { class: "model-details" }, it);
+      el("summary", { text: "More about this source" }, d);
+      const m = el("div", { class: "small" }, d);
+      m.innerHTML = x.rest || x.more;     // from our own SOURCES.md, escaped by the export
+    }
+  }
   function sources(D) {
     const host = $("sources-body");
-    for (const s of D.sources) {
-      const sec = el("section", {}, host);
-      el("h3", { text: s.title.replace(/`/g, "") }, sec);
-      for (const p of s.intro) { const e = el("p", { class: "note" }, sec); e.innerHTML = p; }   // from our own SOURCES.md, escaped by the export
-      if (s.rows.length) {
-        const wrap = el("div", { class: "table-wrap" }, sec);
-        const t = el("table", {}, wrap);
-        const hr = el("tr", {}, el("thead", {}, t));
-        for (const h of s.header) el("th", { text: h.replace(/\*\*/g, "") }, hr);
-        const tb = el("tbody", {}, t);
-        for (const r of s.rows) { const tr = el("tr", {}, tb); for (const c of r) { const td = el("td", {}, tr); td.innerHTML = c; } }
-      }
+    host.replaceChildren();
+    const rows = [];
+    for (const s of D.sources) for (const r of s.rows) rows.push(parseSource(s.title.replace(/`/g, ""), s.header, r));
+    const used = new Set();
+    el("h3", { text: "Key sources" }, host);
+    const top = el("div", { class: "src-list src-key" }, host);
+    for (const k of KEY_SOURCES) {
+      const hit = k.match ? rows.find((r) => k.match.test(r.raw)) : null;
+      if (hit && !k.keepRow) used.add(hit);
+      sourceItem(top, { name: k.name, url: k.url || (hit && hit.url), meta: `${k.org} · ${k.date}`, backs: k.backs,
+        more: hit ? `<p>${hit.backs}</p>${hit.rest || ""}` : "" });
+    }
+    const groups = Object.fromEntries(SOURCE_GROUPS.map(([g]) => [g, []]));
+    let i = 0;
+    for (const s of D.sources) for (const r of s.rows) {
+      const x = rows[i++];
+      if (used.has(x) || DROP_SOURCES.some((re) => re.test(x.raw))) continue;
+      groups[sourceGroup(s.title, x.raw)].push(x);
+    }
+    for (const [g, label] of SOURCE_GROUPS) {
+      if (!groups[g].length) continue;
+      const d = el("details", { class: "src-group" }, host);
+      el("summary", { text: `${label} (${groups[g].length})` }, d);
+      const list = el("div", { class: "src-list" }, d);
+      for (const x of groups[g]) sourceItem(list, x);
     }
   }
 
