@@ -291,15 +291,23 @@
     gapsTable(S.gaps);
   }
 
+  // 12 Dec 2026: "Still open" gaps in a table; "Resolved" ones in their own closed drop-down, one line each
+  // (step01_select_host/known_gaps.json, field state)
   function gapsTable(gaps) {
+    const open = gaps.filter((x) => x.state !== "resolved"), done = gaps.filter((x) => x.state === "resolved");
     const g = $("gaps-table");
     const hr = el("tr", {}, el("thead", {}, g));
-    for (const h of ["Gap", "Where it stands", "What to do next"]) el("th", { text: h }, hr);
+    for (const h of ["Still open", "Where it stands", "What to do next"]) el("th", { text: h }, hr);
     const tb = el("tbody", {}, g);
-    for (const x of gaps) {
+    for (const x of open) {
       const r = el("tr", {}, tb);
       el("td", { text: x.gap }, r); el("td", { text: x.status }, r); el("td", { text: x.next }, r);
     }
+    const ul = $("gaps-resolved");
+    if (!ul) return;
+    ul.replaceChildren();
+    for (const x of done) { const li = el("li", {}, ul); el("b", { text: x.gap + ": " }, li); li.appendChild(document.createTextNode(x.status.replace(/^Resolved[^:]*:\s*/, ""))); }
+    $("gaps-resolved-count").textContent = String(done.length);
   }
 
   // 12 Dec 2026: the owner tabs' map colours (owner.js): host red #bd1e32; a partner's colour = ARC_COLORS by its place
