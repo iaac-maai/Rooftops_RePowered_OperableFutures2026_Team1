@@ -213,7 +213,7 @@
           <div class="controls latest-host-controls">
             <label class="field">Panel layout<select id="host-layout"><option value="540_neat">540 W · neat blocks</option><option value="540_max">540 W · fill roof</option><option value="420_neat">420 W · neat blocks</option><option value="420_max">420 W · fill roof</option></select></label>
             <label class="field">Demand scenario<select id="host-demand"><option value="low">Low</option><option value="base" selected>Base</option><option value="high">High</option></select></label>
-            <label class="field">Investment option<select id="host-option"><option value="A">Sell surplus to grid</option><option value="B">Share with neighbours</option><option value="C">Add battery</option></select></label>
+            <label class="field">Investment option<select id="host-option"><option value="A">Sell surplus to grid</option><option value="B">Share with neighbours</option></select></label>
             <label class="field">Connection assumption<select id="host-route"><option value="legal_hourly">Legal - hourly coefficients</option><option value="legal">Legal - fixed shares</option><option value="wired">Own cables</option></select></label>
           </div>
           <div class="latest-host-summary" id="host-run-summary" aria-live="polite"></div>
@@ -339,33 +339,6 @@
         </div>
       </section>
 
-      <section id="battery" data-rail="prices">
-        <span class="eyebrow">5 - Investment · Storage</span>
-        <h2>Would storage improve the result?</h2>
-        <p class="big-answer" id="battery-answer"></p>
-        <div class="card">
-          <div class="card-head">
-            <h3>Yearly gain vs. yearly cost, host alone</h3>
-            <label class="field" for="btype">Battery type
-              <select id="btype"></select>
-            </label>
-          </div>
-          <div id="sizing"></div>
-          <div class="legend" id="sizing-legend"></div>
-          <p class="note" id="type-note"></p>
-        </div>
-        <div class="card">
-          <div class="card-head">
-            <h3 id="day-title">A day run by the battery agent</h3>
-            <div class="seg" role="group" aria-label="Example day" id="daypick"></div>
-          </div>
-          <p class="note" id="day-note"></p>
-          <div id="daychart"></div>
-          <div class="legend" id="day-legend"></div>
-          <div id="levelchart"></div>
-        </div>
-      </section>
-
       <section id="money" data-rail="prices">
         <span class="eyebrow">5 - Investment · Institut Quatre Cantons (CEP9)</span>
         <h2>Compare the investment options</h2>
@@ -393,8 +366,8 @@
 
       <section id="roi" data-rail="prices">
         <span class="eyebrow">5 - Investment · 25-year return · Institut Quatre Cantons (CEP9)</span>
-        <h2>Grid, neighbours or a battery: what pays the owner most?</h2>
-        <p class="lede">Compare the 25-year costs and returns for selling surplus, sharing it or adding storage. The calculation uses stated assumptions; it does not choose an investment for the owner.</p>
+        <h2>Sell to the grid or share with neighbours: what pays the owner most?</h2>
+        <p class="lede">Compare the 25-year costs and returns for selling the surplus or sharing it. The calculation uses stated assumptions; it does not choose an investment for the owner.</p>
         <div class="research-caution"><strong>Historical model output · review required</strong><p>Earlier ROI figures combine allocation methods that need reconciliation. They are retained for research and are not an investment recommendation.</p></div>
         <div class="card" id="roi-card">
           <div class="card-head"><h3>Money the owner has made so far, discounted</h3><span class="chip" data-kind="modelled">modelled · step 08 roi.py</span></div>
@@ -440,8 +413,7 @@
           <a class="model-test-card" href="#neighbours"><span class="model-test-status">MATCHING OPTIONS</span><strong>Potential neighbours</strong><span>Compare wired and legal fixed-share rules, candidate reach, minimum added demand and guest limits. Ranking uses direct hourly overlap, not a trained eligibility prediction.</span><b>Inspect groups and map ↗</b></a>
           <a class="model-test-card" href="#neighbours"><span class="model-test-status">ALLOCATION OPTIONS</span><strong>Sharing schedules</strong><span>Test host-only, fixed participant shares and time-varying allocation against the same hourly generation and demand. Consent and legal eligibility remain external checks.</span><b>Review sharing cases ↗</b></a>
           <a class="model-test-card" href="#prices"><span class="model-test-status">2–7 DAY FORECAST</span><strong>Electricity price model</strong><span>Compare gradient boosting with same-hour-last-week and typical-year baselines at each forecast horizon. It wins at 2–6 days, not 7.</span><b>Compare forecast errors ↗</b></a>
-          <a class="model-test-card" href="#battery"><span class="model-test-status">BATTERY SENSITIVITY</span><strong>Storage options</strong><span>Compare battery sizes and dispatch value against hourly surplus, evening prices and annualized cost. This is a scenario calculation, not a learned battery controller.</span><b>Explore battery sizing ↗</b></a>
-          <a class="model-test-card" href="#roi"><span class="model-test-status">INVESTMENT SENSITIVITY</span><strong>Owner decisions</strong><span>Compare export, sharing, battery and combined cases across connection routes, demand scenarios, tariffs and cost ranges. No AI model selects a winner.</span><b>Review financial cases ↗</b></a>
+          <a class="model-test-card" href="#roi"><span class="model-test-status">INVESTMENT SENSITIVITY</span><strong>Owner decisions</strong><span>Compare selling and sharing across connection routes, demand scenarios, tariffs and cost ranges. No AI model selects a winner.</span><b>Review financial cases ↗</b></a>
         </div>
         <div class="card">
           <div class="card-head"><h3>Hourly building demand</h3><span class="chip" data-kind="modelled">type-average baseline · active</span></div>
@@ -465,7 +437,7 @@
         </div>
         <div class="card">
           <div class="card-head"><h3>Roof, sharing and investment</h3><span class="chip" data-kind="modelled">simulation + rules · no trained AI</span></div>
-          <p class="note"><b>Roof and solar:</b> Catastro/ICGC geometry, panel-layout rules and weather simulation produce feasible layouts and hourly solar kWh. <b>Sharing:</b> hourly solar and demand are matched with explicit eligibility and allocation rules; an optimiser compares candidate groups. <b>Investment:</b> NPV, payback and cost sensitivities compare grid export, sharing and batteries. These modules do not predict a single best investment using a trained model.</p>
+          <p class="note"><b>Roof and solar:</b> Catastro/ICGC geometry, panel-layout rules and weather simulation produce feasible layouts and hourly solar kWh. <b>Sharing:</b> hourly solar and demand are matched with explicit eligibility and allocation rules; an optimiser compares candidate groups. <b>Investment:</b> NPV, payback and cost sensitivities compare grid export and sharing. These modules do not predict a single best investment using a trained model.</p>
           <p class="small">There is no neural network in the current pipeline. Review the <a href="https://github.com/SindhujaDavuluri-IAAC/rooftops_repowered_v2/tree/main/Models" target="_blank" rel="noopener noreferrer">model files</a> and <a href="https://github.com/SindhujaDavuluri-IAAC/rooftops_repowered_v2/tree/main/Pipeline" target="_blank" rel="noopener noreferrer">pipeline source</a>.</p>
         </div>
       </section>

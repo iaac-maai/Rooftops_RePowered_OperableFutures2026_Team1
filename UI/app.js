@@ -140,7 +140,6 @@
       ["Solar generated each year", F.solar_kwh, fmt(F.solar_kwh.v), "kWh"],
       ["Used by the host alone", F.host_self_share, pct(F.host_self_share.v), ""],
       ["Used with neighbours", F.shared_used_share, pct(F.shared_used_share.v), ""],
-      ["Battery size tested", F.battery_chosen_kwh, F.battery_chosen_kwh.v > 0 ? fmt(F.battery_chosen_kwh.v) : "None", F.battery_chosen_kwh.v > 0 ? "kWh" : ""],
     ];
     const host = $("hero-stats");
     for (const [label, f, value, unit] of stats) {
@@ -1058,7 +1057,7 @@
     legend($("price-legend"), years.map((y) => ({ label: y + " average", color: cols[y], line: true })));
     const t = P.typical;
     const lo = t.indexOf(Math.min(...t)), hi = t.indexOf(Math.max(...t));
-    $("prices-lede").textContent = `On an average day the regulated price is lowest around ${String(lo).padStart(2, "0")}:00 (€${fmt(t[lo], 3)}/kWh) and highest around ${String(hi).padStart(2, "0")}:00 (€${fmt(t[hi], 3)}/kWh). In 2025 the evening was dearer than midday on ${F.evening_days.v} of 365 days. That gap is what a battery can earn from.`;
+    $("prices-lede").textContent = `On an average day the regulated price is lowest around ${String(lo).padStart(2, "0")}:00 (€${fmt(t[lo], 3)}/kWh) and highest around ${String(hi).padStart(2, "0")}:00 (€${fmt(t[hi], 3)}/kWh). In 2025 the evening was dearer than midday on ${F.evening_days.v} of 365 days.`;
     const horizons = Object.entries(D.prices.model.horizons);
     const series = [
       {key:"model",label:"Gradient boosting",color:css("--s1")},
@@ -1133,96 +1132,6 @@
     }
   }
 
-  function battery(D) {
-    const F = D.facts, B = D.battery;
-    const chosen = B.chosen_with_guests;
-    $("battery-answer").textContent = chosen > 0
-      ? `Yes: with the guests, a ${fmt(chosen)} kWh battery pays for itself.`
-      : `Not at today's prices. At an assumed €${fmt(F.lfp_price.v)} per kWh, no battery size pays for itself here. For the ${D.meta.host_kind || "host"} alone, a 5 kWh LFP battery would only break even at about €${fmt(F.lfp5_break_even.v)} per kWh. With ${D.buildings.length - 1} guests, ${pct(F.shared_used_share.v)} of the solar is already used without one.`;
-    const sel = $("btype");
-    for (const t of B.types) el("option", { value: t.id, text: t.label }, sel);
-    function draw() {
-      const type = B.types.find((t) => t.id === sel.value);
-      const rows = B.sizing_host.filter((r) => r.battery_type === type.id && r.battery_kwh > 0);
-      const f = frame($("sizing"), 720, 260, { l: 52, r: 10, t: 24, b: 30 });
-      const max = niceMax(Math.max(...rows.flatMap((r) => [r.yearly_gain_eur, r.yearly_cost_eur])));
-      yAxis(f, max, 4, (v) => "€" + fmt(v), "€ per year");
-      const gw = f.iw / rows.length, bw = Math.min(26, (gw - 10) / 2);
-      const cg = css("--s1"), cc = css("--s2");
-      rows.forEach((r, i) => {
-        const x = f.m.l + i * gw + gw / 2;
-        for (const [j, v, c, lab] of [[-1, r.yearly_gain_eur, cg, "gain"], [1, r.yearly_cost_eur, cc, "cost"]]) {
-          const h = (v / max) * f.ih;
-          const rect = el("rect", { x: x + (j < 0 ? -bw - 1 : 1), y: f.m.t + f.ih - h, width: bw, height: Math.max(h, 0.5), rx: 3, fill: c }, f.svg);
-          rect.addEventListener("pointermove", (evt) => showTip(evt, `${fmt(r.battery_kwh)} kWh ${type.id}`, [
-            { value: "€" + fmt(r.yearly_gain_eur), label: "gain a year", color: cg },
-            { value: "€" + fmt(r.yearly_cost_eur), label: "cost a year", color: cc },
-            { value: "€" + fmt(r.break_even_eur_per_kwh), label: "break-even price per kWh" },
-            { value: fmt(r.cycles_per_year), label: "cycles a year" }]));
-          rect.addEventListener("pointerleave", hideTip);
-        }
-        el("text", { x, y: f.h - 10, "text-anchor": "middle", text: fmt(r.battery_kwh) + " kWh" }, f.svg);
-      });
-      legend($("sizing-legend"), [{ label: "Owner's yearly gain from the battery", color: cg }, { label: "Battery's yearly cost (price ÷ life + upkeep)", color: cc }]);
-      $("type-note").textContent = `${type.label}: €${fmt(type.capex_eur_per_kwh)}/kWh installed, ${pct(type.round_trip)} round trip, ${fmt(type.cycle_life)} cycles, ${type.calendar_years} years. ${type.notes}`;
-    }
-    sel.addEventListener("change", draw);
-    draw();
-
-    // example days
-    const names = { summer_weekday: "Summer weekday", summer_sunday: "Summer Sunday + Monday", winter_weekday: "Winter weekday" };
-    const pick = $("daypick");
-    let key = "summer_sunday";
-    for (const k of Object.keys(D.days)) {
-      const b = el("button", { type: "button", "aria-pressed": String(k === key), "data-v": k, text: names[k] || k }, pick);
-    }
-    pick.addEventListener("click", (e) => {
-      const b = e.target.closest("button"); if (!b) return;
-      key = b.dataset.v;
-      for (const x of pick.children) x.setAttribute("aria-pressed", String(x === b));
-      drawDay();
-    });
-    $("day-note").textContent = (B.shown_is_illustration
-      ? `The agent picks no battery here, so this shows what a ${fmt(B.shown_kwh)} kWh LFP battery would do, as an illustration.`
-      : `The chosen ${fmt(B.shown_kwh)} kWh battery.`) +
-      " Each hour the solar goes to the host first, then the guests, then the battery, and only the rest leaves the site. The battery never charges from the grid. Typical-year prices.";
-    function drawDay() {
-      const d = D.days[key];
-      const n = d.solar.length;
-      const series = [
-        { k: "to_host", label: "Solar → host", color: css("--s1") },
-        { k: "to_guests", label: "Solar → guests", color: css("--s2") },
-        { k: "charge", label: "Solar → battery", color: css("--s7") },
-        { k: "export", label: "Solar → grid (wasted)", color: css("--grid-ink") },
-      ];
-      const f = frame($("daychart"), 720, 250, { l: 44, r: 10, t: 24, b: 26 });
-      const tot = d.solar.map((_, i) => series.reduce((s, x) => s + d[x.k][i], 0) + d.battery_out[i]);
-      const max = niceMax(Math.max(...tot, 1));
-      yAxis(f, max, 4, (v) => fmt(v, max < 5 ? 1 : 0), "kWh per hour");
-      hourAxis(f, n);
-      const bw = f.iw / n;
-      for (let i = 0; i < n; i++) {
-        let y = f.m.t + f.ih;
-        const stack = [...series, { k: "battery_out", label: "Battery → buildings", color: css("--s3") }];
-        for (const s of stack) {
-          const v = d[s.k][i]; if (v <= 0.001) continue;
-          const h = (v / max) * f.ih;
-          y -= h;
-          el("rect", { x: f.m.l + i * bw + 1, y: y + 1, width: Math.max(bw - 2, 1), height: Math.max(h - 1, 0.5), fill: s.color, rx: 1.5 }, f.svg);
-        }
-      }
-      crosshair(f, n, (i) => (n > 24 ? (i < 24 ? "Sunday " : "Monday ") : "") + String(i % 24).padStart(2, "0") + ":00 · €" + fmt(d.price[i], 3) + "/kWh",
-        (i) => [...series, { k: "battery_out", label: "Battery → buildings", color: css("--s3") }].map((s) => ({ value: fmt(d[s.k][i], 1) + " kWh", label: s.label, color: s.color })));
-      legend($("day-legend"), [...series, { label: "Battery → buildings", color: css("--s3") }]);
-      const g = frame($("levelchart"), 720, 110, { l: 44, r: 10, t: 22, b: 22 });
-      const lmax = niceMax(Math.max(B.shown_kwh, ...d.level));
-      yAxis(g, lmax, 2, (v) => fmt(v), "Battery level, kWh");
-      el("path", { d: linePath(d.level, g, lmax, n), fill: "none", stroke: css("--s7"), "stroke-width": 2 }, g.svg);
-      crosshair(g, n, (i) => String(i % 24).padStart(2, "0") + ":00", (i) => [{ value: fmt(d.level[i], 1) + " kWh", label: "in the battery", color: css("--s7") }]);
-    }
-    drawDay();
-  }
-
   function money(D) {
     const M = D.money;
     const sel = $("pyear");
@@ -1231,9 +1140,10 @@
     sel.value = years[0];
     const slider = $("discount");
     slider.value = Math.round(M.default_discount * 100);
-    const scen = D.battery.chosen_with_guests > 0 ? "with_battery" : "without_battery";
-    const capex = M.capex[scen === "with_battery" ? "direct_with_battery" : "direct_no_battery"];
-    const om = M.om[scen === "with_battery" ? "direct_with_battery" : "direct_no_battery"];
+    // 12 Dec 2026: no battery options on this page (task 16)
+    const scen = "without_battery";
+    const capex = M.capex.direct_no_battery;
+    const om = M.om.direct_no_battery;
     function draw() {
       const d = slider.value / 100;
       $("discount-out").textContent = slider.value + "%";
@@ -1256,7 +1166,7 @@
         el("span", { class: "value", text: value }, s);
         s.appendChild(chip({ kind, src }));
       }
-      $("money-note").textContent = `Host savings €${fmt(b.host_saving)}, sales to guests €${fmt((1 - d) * b.guests_value)}, export €${fmt(b.export)}. Grid prices are the real hourly PVPC of the chosen year; export earns the wholesale price (assumption). ${scen === "with_battery" ? "Includes the battery." : "No battery, as the agent chose."}`;
+      $("money-note").textContent = `Host savings €${fmt(b.host_saving)}, sales to guests €${fmt((1 - d) * b.guests_value)}, export €${fmt(b.export)}. Grid prices are the real hourly PVPC of the chosen year; export earns the wholesale price (assumption).`;
     }
     slider.addEventListener("input", draw);
     sel.addEventListener("change", draw);
@@ -1325,18 +1235,20 @@
       $("roi-sens-card").hidden = true;
       return;
     }
-    const NAMES = { A: "A · sell to the grid", B: "B · neighbours", C: "C · battery", "B+C": "B+C · neighbours + battery", REF: "CEP9 real terms" };
-    const COLOR = { A: "--ink-3", B: "--s1", C: "--s2", "B+C": "--s3", REF: "--s7" };
+    // 12 Dec 2026: options A and B only; the battery options C and B+C are left out (task 16)
+    const NAMES = { A: "A · sell to the grid", B: "B · share with neighbours", REF: "CEP9 real terms" };
+    const COLOR = { A: "--ink-3", B: "--s1", REF: "--s7" };
+    const noBattery = (t) => String(t || "").replace(/\s*A battery pays only below[^.]*\./g, "");
     const LABEL = {
       panel_capex_eur_per_kwp: "Panel price, €/kWp", panel_degradation_per_yr: "Panel ageing a year", grid_compensation_eur_per_kwh: "Grid compensation, €/kWh",
       trench_and_repave_eur_per_m: "Trench and repaving, €/m", legal_manager_eur_per_member_yr: "Manager fee, € per member a year",
-      battery_installed_eur_per_kwh: "Battery price, €/kWh installed", discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
+discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
     };
     const runLabel = (k) => {
       const r = R[k];
-      if (r.connection === "wired") return "Wired: a cable to each building";
+      if (r.connection === "wired") return ROUTE.wired;
       const fee = r.costs.legal_manager_eur_per_member_yr.value;
-      return `Legal route, manager fee €${fmt(fee)} per member a year` + (fee === 0 ? " (CEP9's real case)" : "");
+      return `${ROUTE[k] || ROUTE.legal}, manager fee €${fmt(fee)} per member a year` + (fee === 0 && k !== "legal_hourly" ? " (CEP9's real case)" : k === "legal_hourly" ? " (what if)" : "");
     };
     const sel = $("roi-run");
     for (const k of keys) el("option", { value: k, text: runLabel(k) }, sel);
@@ -1359,13 +1271,13 @@
       const run = R[sel.value];
       const r = rate.value / 100;
       $("roi-rate-out").textContent = fmt(rate.value, 1) + "%";
-      const opts = Object.entries(run.options);
+      const opts = Object.entries(run.options).filter(([k]) => NAMES[k]);
       const S = Object.fromEntries(opts.map(([k, o]) => [k, series(o, r)]));
       const choices = opts.filter(([k, o]) => !o.reference);
       const best = choices.reduce((a, b) => (S[b[0]].npv > S[a[0]].npv ? b : a))[0];
       const atBase = Math.abs(r - baseRate) < 1e-9;
-      $("roi-sentence").textContent = atBase ? run.recommendation
-        : `At ${fmt(rate.value, 1)}% a year the best option is ${NAMES[best]} (NPV ${money(S[best].npv)}). At the pipeline's ${fmt(baseRate * 100)}%: ${run.recommendation}`;
+      $("roi-sentence").textContent = atBase ? noBattery(run.recommendation)
+        : `At ${fmt(rate.value, 1)}% a year the best option is ${NAMES[best]} (NPV ${money(S[best].npv)}). At the pipeline's ${fmt(baseRate * 100)}%: ${noBattery(run.recommendation)}`;
 
       // chart: one line per option, year 0..N, zero line, discounted-payback circles
       const n = S.A.cum.length - 1;
@@ -1399,7 +1311,7 @@
       hit.addEventListener("pointerleave", () => { hideTip(); hair.setAttribute("opacity", 0); });
       legend($("roi-legend"), opts.map(([k, o]) => ({ color: css(COLOR[k]), line: true,
         label: `${NAMES[k]}${o.battery_kwh ? " " + fmt(o.battery_kwh) + " kWh" : ""}: NPV ${money(S[k].npv)}${S[k].pb != null ? ", pays back in year " + S[k].pb : ", never pays back"}` })));
-      $("roi-chart-note").textContent = `Each line starts below zero at the cost on day one and climbs as the yearly money comes in, discounted at ${fmt(rate.value, 1)}% a year. Where a line crosses zero the option has paid back (circle). The end of each line, year ${n}, is its NPV. Dips are replacements: the inverter in year 13, a battery every few years. Thick line: the best option at this rate. Dashed: CEP9's real terms, for comparison only.`;
+      $("roi-chart-note").textContent = `Each line starts below zero at the cost on day one and climbs as the yearly money comes in, discounted at ${fmt(rate.value, 1)}% a year. Where a line crosses zero the option has paid back (circle). The end of each line, year ${n}, is its NPV. Dips are replacements: the inverter in year 13. Thick line: the best option at this rate. Dashed: CEP9's real terms, for comparison only.`;
 
       // table
       const t = $("roi-table");
@@ -1419,7 +1331,6 @@
       const cp = (run.options.B || {}).connection_parts || {};
       $("roi-breakeven").textContent = `*ROI over 25 years is not discounted; NPV and the discounted payback are. ` +
         `Lost to the cap: up to 100 kW, exports earn €${fmt(run.costs.grid_compensation_eur_per_kwh.value, 2)} per kWh, but never more in a month than the host's own grid bill; the rest is lost. ` +
-        (be.battery_eur_per_kwh == null ? "A battery doesn't pay even if free. " : `A battery pays only below €${fmt(be.battery_eur_per_kwh)} per kWh installed (today €${fmt(run.costs.battery_installed_eur_per_kwh.value)}). `) +
         (be.max_cable_m == null ? "" : be.max_cable_m <= 0 ? "Wires never beat selling to the grid. " : `Wires pay only with less than ${fmt(be.max_cable_m)} m of cable in total`) +
         (run.connection === "wired" ? ` (this run assumes ${fmt(run.cable_m)} m: ${run.cable_m_source}; ${fmt(cp.guest_buildings)} connection kits, one per building).` : ".") +
         (run.connection === "legal" && cp.members ? ` Legal route: a net meter (€${fmt(cp.net_meter_eur)}) and a manager fee for ${fmt(cp.members)} members (each home is a member): €${fmt(cp.manager_eur_per_year)} a year.` : "");
@@ -1430,14 +1341,15 @@
       const sh = el("tr", {}, el("thead", {}, st));
       for (const h of ["Cost", "Low → high", `Lead of ${run.recommended} at low`, "at high", "Best at low / high"]) el("th", { text: h, class: h === "Cost" ? "" : "n" }, sh);
       const sb = el("tbody", {}, st);
-      for (const s of run.sensitivity) {
+      const sens = run.sensitivity.filter((x) => x.key !== "battery_installed_eur_per_kwh");
+      for (const s of sens) {
         const tr = el("tr", { class: s.flips ? "pick" : "" }, sb);
         el("td", { text: (LABEL[s.key] || s.key) + (s.flips ? " · changes the answer" : "") }, tr);
         const unit = (run.costs[s.key] || {}).unit;
         const fv = (v) => (unit === "fraction" ? fmt(v * 100, 1) + "%" : "€" + fmt(v, Math.abs(v) < 1 ? 2 : 0));
         for (const v of [`${fv(s.low)} → ${fv(s.high)}`, money(s.margin_low), money(s.margin_high), `${s.recommended_low} / ${s.recommended_high}`]) el("td", { class: "n", text: v }, tr);
       }
-      drawSensitivityChart(run.sensitivity, key => LABEL[key] || key, money);
+      drawSensitivityChart(sens, key => LABEL[key] || key, money);
       $("roi-warnings").textContent = "Notes: " + run.warnings.join(" ");
     }
     sel.addEventListener("change", draw);
@@ -1476,8 +1388,8 @@
   }
 
   function start(D) {
-    const sectionIds = {property:"search",siteMap:"s1-map-card",roof:"layoutpick",surplus:"heatmap",hourlyComparison:"production-demand-chart",neighbours:"profiles",match:"match-card",prices:"pricechart",demandBenchmark:"demand-shape-benchmark",battery:"sizing",money:"money-stats",agreed:"agreed-chart",roi:"roi-chart",sources:"sources-body"};
-    for (const fn of [overview, property, siteMap, roof, surplus, hourlyComparison, neighbours, match, prices, demandBenchmark, battery, money, agreed, roi, sources]) {
+    const sectionIds = {property:"search",siteMap:"s1-map-card",roof:"layoutpick",surplus:"heatmap",hourlyComparison:"production-demand-chart",neighbours:"profiles",match:"match-card",prices:"pricechart",demandBenchmark:"demand-shape-benchmark",money:"money-stats",agreed:"agreed-chart",roi:"roi-chart",sources:"sources-body"};
+    for (const fn of [overview, property, siteMap, roof, surplus, hourlyComparison, neighbours, match, prices, demandBenchmark, money, agreed, roi, sources]) {
       try { fn(D); } catch (err) {
         console.error(fn.name, err);
         const target = $(sectionIds[fn.name]);
