@@ -86,3 +86,4 @@ body{font-size:16px;line-height:1.65}h1,h2{font-weight:400;letter-spacing:-.025e
 .bcard b{font-size:13px;line-height:1.25}.bcard small{font-size:11px;line-height:1.3;color:#70887a}.bcard[hidden]{display:none}
 .bcard-tag{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8a9b8e}.bcard-tag.worked{color:#9a6f1c}
 .bcard[aria-pressed=true]{border-color:#173e34;box-shadow:0 0 0 1px #173e34;background:#f2f7f1}
+.rule-src{display:block;margin-top:2px;font-size:10px;color:#91a398;overflow-wrap:anywhere}

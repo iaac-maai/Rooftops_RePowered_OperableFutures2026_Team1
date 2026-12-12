@@ -672,40 +672,6 @@
       const vk = v.panel_list.map((p) => p.k);
       $("panel-note").textContent = v.panels ? `${fmt(Math.min(...vk))} to ${fmt(Math.max(...vk))} kWh a year per panel. Tilt ${fmt(D.roof.tilt_deg)}°, mean shade loss ${pct(v.mean_shade_loss)}.` : "No block on this roof is big enough for this layout. Next: try the other panel size, or check whether the block rules in options.py are too strict for this roof.";
     }
-    // old vs new layout rules (30 Nov 2026): the rules, then the same roof laid out with each rule set
-    function ruleChange(rc, act) {
-      if (!rc) return;
-      $("rules-card").hidden = false;
-      $("rules-lede").textContent = `On ${rc.date} the layout rules changed for every roof, not for one site: panels are now placed block-first (tidy rectangles of whole East-West pairs on one shared grid, from the LiDAR alone), for every option and panel size. The neat-block sizes and walkway were tuned on this roof against the real plant; A160 is the independent test.`;
-      const t = $("rules-table");
-      t.replaceChildren();
-      const hr = el("tr", {}, el("thead", {}, t));
-      for (const h of ["Rule", "Old", "New"]) el("th", { text: h }, hr);
-      const tb = el("tbody", {}, t);
-      for (const [name, o, n] of rc.rules) {
-        const tr = el("tr", {}, tb);
-        el("td", { text: name }, tr);
-        el("td", { text: o }, tr);
-        el(o === n ? "span" : "b", { text: n }, el("td", {}, tr));
-      }
-      const r = $("rules-runs");
-      r.replaceChildren();
-      const h2 = el("tr", {}, el("thead", {}, r));
-      for (const h of [`This roof, ${rc.panel_wp} W ${rc.option === "neat" ? "neat blocks" : rc.option}`, "Panels", "kWp", "kWh a year", "kWh per kWp"]) el("th", { text: h, class: h === "Panels" || h === "kWp" || h.startsWith("kWh") ? "n" : "" }, h2);
-      const b2 = el("tbody", {}, r);
-      const rows = [...rc.runs];
-      if (act) rows.push({ label: `Real plant (${act.source})`, panels: act.panels, kwp: act.kwp, yearly_kwh: act.yearly_kwh, kwh_per_kwp: act.kwh_per_kwp });
-      for (const x of rows) {
-        const tr = el("tr", {}, b2);
-        el("td", { text: x.label }, tr);
-        el("td", { class: "n", text: fmt(x.panels) }, tr);
-        el("td", { class: "n", text: fmt(x.kwp, 2) }, tr);
-        el("td", { class: "n", text: fmt(x.yearly_kwh) }, tr);
-        el("td", { class: "n", text: fmt(x.kwh_per_kwp) }, tr);
-      }
-      $("rules-note").textContent = rc.note || "";
-    }
-
     function validation(tabs) {
       const act = tabs.find((v) => v.actual);
       const roofs = D.roof.roofs && D.roof.roofs.length
