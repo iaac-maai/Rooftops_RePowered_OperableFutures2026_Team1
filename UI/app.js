@@ -650,6 +650,7 @@
         r.addEventListener("pointermove", show); r.addEventListener("focus", (e) => show({ clientX: e.target.getBoundingClientRect().x, clientY: e.target.getBoundingClientRect().y }));
         r.addEventListener("pointerleave", hideTip); r.addEventListener("blur", hideTip);
       });
+      if ($("block-a-note")) $("block-a-note").hidden = true;   // shown again by the real-panels plan when block A is drawn
       $("panels-key").textContent = v.actual ? "outlined = real panel blocks" : (actualV && actualV.traced ? "pink outlines = the real panel blocks (photo count); " : "") +
         (actualV && actualV.obstacles && actualV.obstacles.length ? "blue dashed = skylights; " : "") + "darker = produces more; cream = usable roof; only placed panels are drawn";
       $("how-card").hidden = !!v.actual;
@@ -852,11 +853,11 @@
       for (const t of v.traced) {
         const d = "M" + t.c.map((q) => X(q[0]).toFixed(1) + "," + Y(q[1]).toFixed(1)).join("L") + "Z";
         el("path", { d, fill: "none", stroke: "#fff", "stroke-width": 4, "stroke-linejoin": "round" }, g.svg);
-        // blocks marked in_use false (CEP9 block A) are greyed out: visible on the photo, not counted in the 108
+        // blocks marked in_use false (CEP9 block A) are greyed out: real panels, assumed to be a separate system, not in CEP9's 108
         const off = t.in_use === false;
         const r = el("path", { d, fill: off ? "rgb(140 140 140 / 0.30)" : "rgb(224 122 95 / 0.18)", stroke: off ? "#8c8c8c" : css("--actual"), "stroke-width": 2, "stroke-dasharray": off ? "4 3" : null, "stroke-linejoin": "round", tabindex: 0 }, g.svg);
         r.addEventListener("pointermove", (evt) => off
-          ? showTip(evt, "Not in use / not counted in the 108", [{ value: "Block " + (t.block || "A"), label: t.note || "" }])
+          ? showTip(evt, "Separate system, not in CEP9 108 panels", [{ value: "Block " + (t.block || "A"), label: t.note || "" }])
           : showTip(evt, "Real panel block", [{ value: fmt(t.area_m2) + " m²", label: t.name }]));
         r.addEventListener("pointerleave", hideTip);
       }
@@ -865,7 +866,8 @@
       const area = used.reduce((a, t) => a + t.area_m2, 0);
       const diff = v.model_kwh_per_kwp ? (v.model_kwh_per_kwp / v.kwh_per_kwp - 1) : null;
       const ob = v.obstacles || [];
-      $("panels-key").textContent = "pink = real panel blocks" + (off ? "; grey = not in use / not counted in the 108" : "") + (ob.length ? "; blue dashed = skylights (no panels)" : "");
+      if ($("block-a-note")) $("block-a-note").hidden = !off;
+      $("panels-key").textContent = "pink = real panel blocks" + (off ? "; grey = real panels, assumed to be a separate system: not part of CEP9's 108 panels and not counted in any figure here" : "") + (ob.length ? "; blue dashed = skylights (no panels)" : "");
       $("panel-note").textContent = `Outlined: ${used.length} panel rectangles (${fmt(area)} m²) found by ${v.traced_by}. Not yet checked against an installer plan. ` +
         (ob.length ? `Blue dashed: ${ob.length} skylights (${fmt(ob.reduce((a, o) => a + o.area_m2, 0))} m²), checked by eye on the photo; no panels go there in any layout. ` : "") +
         (v.model_kwh_per_kwp ? `On these spots our model gives ${fmt(v.model_kwh_per_kwp)} kWh per kWp, against ${fmt(v.kwh_per_kwp)} reported (${diff >= 0 ? "+" : ""}${pct(diff)}), from the ${v.model_panels_on_blocks} model panels inside the blocks.` : "") +
