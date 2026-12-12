@@ -119,3 +119,8 @@ body{font-size:16px;line-height:1.65}h1,h2{font-weight:400;letter-spacing:-.025e
 .arch-data{background:#4c6470;color:#eef3f5}.arch-web{background:#f7f1df;color:#3b3a2c}.arch-web h4{color:#5a4a1c}
 .arch-run{margin:6px 0 0;font-size:11px}.arch-arrow{align-self:center;text-align:center;color:#c99e4a;font-weight:700}.arch-arrow::before{content:"→"}
 @media(max-width:700px){.arch{grid-template-columns:1fr}.arch-arrow::before{content:"↓"}}
+/* 12 Dec 2026 part 2: the two projects behind the research, side by side; stacked on phones */
+.projects-duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 8px}
+.project-box{border:1px solid var(--rule);border-radius:9px;padding:14px 16px;background:#f7faf6}
+.project-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.project-box h4{margin:0;font-size:1rem;color:#173e34}
+.project-box p{margin:6px 0 0;font-size:.88rem;line-height:1.5}@media(max-width:700px){.projects-duo{grid-template-columns:1fr}}

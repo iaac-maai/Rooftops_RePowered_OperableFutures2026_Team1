@@ -1511,6 +1511,8 @@ discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
   }
 
   function start(D) {
+    // the project names in the page text come from PROJECT, so they match every chart
+    document.querySelectorAll("[data-project]").forEach((n) => { if (PROJECT[n.dataset.project]) n.textContent = PROJECT[n.dataset.project]; });
     const sectionIds = {property:"search",siteMap:"s1-map-card",roof:"layoutpick",surplus:"heatmap",hourlyComparison:"production-demand-chart",neighbours:"profiles",match:"match-card",prices:"pricechart",demandBenchmark:"demand-shape-benchmark",money:"money-stats",agreed:"agreed-chart",roi:"roi-chart",sources:"sources-body"};
     for (const fn of [overview, property, siteMap, roof, surplus, hourlyComparison, neighbours, match, prices, demandBenchmark, money, agreed, roi, sources]) {
       try { fn(D); } catch (err) {
