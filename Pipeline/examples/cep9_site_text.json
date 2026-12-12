@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "\"Which neighbours should share?\" still uses the old 85-panel run (77,405 kWh a year), while the rest of the page and the owner tabs use the real 108 panels (72,398 kWh a year).",
-      "where": "UI/data/site_data.json match.wired.generated_kwh and match.legal.generated_kwh = 77,405 (step 07 export, not rerun); Pipeline/data/roi/cep9_*/roi_summary.json and UI/data/hourly/cep9.json = 72,398. Updating it needs a step 07 + step 09 rerun, which this task did not do.",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "The prompt for the pipeline graphic says step 07 (partner search) uses AI, but step 07 is an optimiser with no trained model. Step 05 tested trained models, but the active demand method is the GoiEner type average. The graphic tags step 05 only (with that caveat) and not step 07.",
       "where": "Research tab fixes prompt, task 4; Pipeline/step07_share_energy/README.md and the Evidence section of UI/research.html (optimiser); Pipeline/step05_forecast_demand/README.md (GoiEner type average in use).",
       "next": "Next: team to confirm which is right.",
