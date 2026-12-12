@@ -16,14 +16,6 @@
       "chip": "Limitation",
       "text": "Building use is the 2018 average for each type of Barcelona municipal building (homes: our step 05 rule), not each building's own meter.",
       "next": "Limitation: no building's own meter data was available. Low / base / high scenarios show how much the answer depends on it."
-    },
-    {
-      "chip": "Check",
-      "text": "Pallars 180 is called \"P180\" in the Research tab fixes prompt and \"Pallars 180 (P180)\" in buildings.json; the page uses the buildings.json name.",
-      "where": "Research tab fixes prompt, task 6; UI/data/buildings.json p180 name.",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
     }
   ],
   "_comment_warnings": "The boxes at the top of the Research page's Overview (site_data.json warnings), written by step09 cep9_real_blocks.py from here (12 Dec 2026). chip: Limitation or Check; review: true and date mark a box the team still has to confirm; where says which file and field each value comes from (shown in a drop-down).",
