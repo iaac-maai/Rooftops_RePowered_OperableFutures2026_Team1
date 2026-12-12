@@ -79,3 +79,4 @@ body{font-size:16px;line-height:1.65}h1,h2{font-weight:400;letter-spacing:-.025e
 .pipeline .pipe-f{margin-top:auto;padding-top:4px;font-size:9px;color:#91a398;overflow-wrap:anywhere;background:none}
 .pipe-ai{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:#6b4bc4;color:#fff;font-size:9px;font-weight:700;letter-spacing:.06em;vertical-align:1px}
 @media(max-width:560px){.pipeline{grid-template-columns:1fr}.pipeline li{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}.pipeline .pipe-d,.pipeline .pipe-f{width:100%;padding-left:30px}.pipeline li:not(:last-child)::after{content:"↓";right:auto;left:16px;top:auto;bottom:-15px}}
+.banner-limitation b{color:#5f6f86}.banner-check b{color:var(--assumption)}.banner-date{display:block;margin-top:3px;font-size:.72rem;color:#8a9b8e}

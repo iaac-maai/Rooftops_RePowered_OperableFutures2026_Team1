@@ -11,7 +11,8 @@ uses (export_site_data.actual_variant, export_owner_data.owner_map), and drops t
 wording. The real numbers (108 panels, 58.32 kWp, 73,750 kWh/yr, the 30/13/13/14/30 shares) and every other field
 stay as they are. New fields only, nothing renamed or removed (the website is edited in parallel):
 
-  site_data.json  roof.variants[actual]: blocks_not_in_use; traced[].in_use, traced[].block, traced[].note
+  site_data.json  roof.variants[actual]: blocks_not_in_use; traced[].in_use, traced[].block, traced[].note;
+                  warnings (from examples/cep9_site_text.json, 12 Dec 2026); roof.below_note removed (12 Dec 2026)
   cep9_owner.json real.blocks_not_in_use; real.outline features: in_use, note
 """
 import json
@@ -29,14 +30,6 @@ NOT_IN_USE_LABEL = "Not in use / not counted in the 108"
 
 # the old wording that read 130 as a possible installed count, or waited on CEP9 to confirm it -> the new wording
 TEXT = {
-    ("warnings", 2, "text"): "The money sections still use the old run: our south-facing layout (85 panels) x 108/85 "
-        "(ASSUMPTION: same yield per panel), 58.32 kWp, 77,404 kWh a year against 73,750 reported (+5.0%). The roof "
-        "section above already uses the block-first East-West rules (rerun 10 Dec 2026): 138 panels in 5 neat blocks, "
-        "against the real 108 panels in 3 blocks (B, C and D).",
-    ("warnings", 2, "next"): "Rerun steps 04-08 with the East-West layout on the real 108-panel plant (blocks B, C and D).",
-    ("roof", "below_note"): "This roof section uses the block-first layout rules of 30 Nov 2026 (East-West pairs, from "
-        "the LiDAR alone). The sections below (spare power, neighbours, battery, money) still use the old run: 85 "
-        "south-facing panels scaled to the real 108 (58.32 kWp).",
     ("roof", "rule_change", "note"): "All rows: East-West pairs at 10 degrees along the building's long axis, 540 W "
         "CEP9 panels, roof treated as empty, no CEP9-only setting. The neat rules were tuned on this roof against the "
         "real plant in two rounds (step 03 README). Blue outlines: the real plant, 108 panels in blocks B, C and D; "
@@ -66,6 +59,11 @@ def refresh_site(site, actual):
     for k in REAL_KEYS:
         variants[i][k] = new[k]
     text = json.loads((HERE / "examples" / "cep9_site_text.json").read_text(encoding="utf-8"))
+    # 12 Dec 2026: the Overview boxes come from examples/cep9_site_text.json "warnings" (they were --warning arguments
+    # of export_site_data that no file kept). The "money still uses the old 85-panel run" box and roof.below_note are
+    # gone: the money sections use the East-West rerun on the real 108 panels (8 Dec 2026).
+    site["warnings"] = text["warnings"]
+    site["roof"].pop("below_note", None)
     for path, value in TEXT.items():
         if path[0] == "sources_row":
             for sec in site.get("sources", []):

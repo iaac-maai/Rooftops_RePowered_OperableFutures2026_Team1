@@ -124,12 +124,17 @@
     const F = D.facts;
     // every warning says what is wrong AND what we need to look at or change
     const wbox = $("warnings");
+    // 12 Dec 2026: chip "Limitation" (a known limit of the data) or "Check" (the team must confirm something); the
+    // boxes come from Pipeline/examples/cep9_site_text.json via step 09. review: true marks a box still to confirm.
     for (const w of D.warnings || []) {
-      const b = el("div", { class: "banner" }, wbox);
-      el("b", { text: "Check" }, b);
+      const kind = (w.chip || "Check").toLowerCase();
+      const b = el("div", { class: "banner banner-" + kind, "data-review": w.review ? "true" : "false" }, wbox);
+      el("b", { text: w.chip || "Check" }, b);
       const t = el("span", {}, b);
       t.appendChild(document.createTextNode(w.text + " "));
-      if (w.next) el("em", { class: "next", text: "Next: " + w.next }, t);
+      // a "next" that already starts with its own label ("Limitation: ...") is shown as it is
+      if (w.next) el("em", { class: "next", text: /^[A-Z][a-z]+:/.test(w.next) ? w.next : "Next: " + w.next }, t);
+      if (w.review && w.date) el("small", { class: "banner-date", text: "Added for review " + w.date }, t);
     }
     const stats = [
       ["Solar generated each year", F.solar_kwh, fmt(F.solar_kwh.v), "kWh"],
@@ -364,7 +369,7 @@
     const F = D.facts;
     const addr = D.roof.address || D.meta.address, usable = D.roof.usable_m2 != null ? D.roof.usable_m2 : F.usable_m2.v;
     $("roof-lede").textContent = addr + ": " + fmt(usable) + " square metres of usable roof. Compare panel layouts and estimated yearly solar output.";
-    if (D.roof.separate) $("roof-lede").textContent += " " + (D.roof.below_note || "Roof potential is shown separately from the other results.");
+    if (D.roof.below_note) $("roof-lede").textContent += " " + D.roof.below_note;
     if (D.compare && D.compare.file) {
       $("compare-card").hidden = false;
       $("compare-img").src = /^(data:|https?:)/.test(D.compare.file) ? D.compare.file : "data/" + D.compare.file;

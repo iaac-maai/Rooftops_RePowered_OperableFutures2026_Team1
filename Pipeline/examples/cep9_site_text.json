@@ -5,5 +5,18 @@
   "sharing_copy": "The reported fixed shares are applied to modelled solar and estimated demand for {members} participant groups. {guest_terms}",
   "members_note": "Each member gets a fixed share of every hour's solar [CEP9, 27 Nov 2026]. Savings at the regulated price, with taxes.",
   "small_print": "Building use is the 2018 average for each type of Barcelona municipal building, not each meter. With the best possible matching (our tool, step 07) {shared_used_share} of the solar would be used nearby. These figures come from the earlier {kwp} kWp run.",
-  "invest_note": "Based on the {kwp} kWp plant; the ROI has not been rerun with the block-first layouts yet."
+  "invest_note": "Based on the {kwp} kWp plant; the ROI has not been rerun with the block-first layouts yet.",
+  "warnings": [
+    {
+      "chip": "Limitation",
+      "text": "Under CEP9's fixed split, 10.9% of the solar (7,925 kWh a year) goes to the grid, mostly at weekends and in school holidays. CEP9 reports little surplus, so our demand estimates may be high or the split may be used differently in practice.",
+      "next": "Limitation: checked against CEP9's reported figures only; no meter data."
+    },
+    {
+      "chip": "Limitation",
+      "text": "Building use is the 2018 average for each type of Barcelona municipal building (homes: our step 05 rule), not each building's own meter.",
+      "next": "Limitation: no building's own meter data was available. Low / base / high scenarios show how much the answer depends on it."
+    }
+  ],
+  "_comment_warnings": "The boxes at the top of the Research page's Overview (site_data.json warnings), written by step09 cep9_real_blocks.py from here (12 Dec 2026). chip: Limitation or Check; review: true marks a box the team still has to confirm."
 }
