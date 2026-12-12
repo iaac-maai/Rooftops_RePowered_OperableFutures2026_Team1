@@ -760,7 +760,7 @@
         " Bold green: within 10% of the real value.";
       const det = act.detected;
       $("validation-detected").textContent = `Real panel counts by roof: ${act.by_roof_source}.` +
-        (det ? ` For comparison, step 02 finds ${Object.entries(det).map(([r, x]) => `${fmt(x.existing_panels_m2)} m² of panel rectangles on the ${r} roof (about ${fmt(x.existing_panels_estimate)} panels of ${act.panel_wp} W)`).join(" and ")}. The project documents put all 108 real panels on the Institut (yellow); the light-blue rows on the red roof may be another installation.` : "") +
+        (det ? ` For comparison, step 02 finds ${Object.entries(det).map(([r, x]) => `${fmt(x.existing_panels_m2)} m² of panel rectangles on the ${({ yellow: "Institut", red: "Escola Pere IV" })[r] || r} roof (about ${fmt(x.existing_panels_estimate)} panels of ${act.panel_wp} W)`).join(" and ")}. The project documents put all 108 real panels on the Institut roof; the light-blue rows on the red roof may be another installation.` : "") +
         (act.check_notes && act.check_notes.length ? " " + act.check_notes.map((t) => t[0].toUpperCase() + t.slice(1) + ".").join(" ") : "");
     }
 
