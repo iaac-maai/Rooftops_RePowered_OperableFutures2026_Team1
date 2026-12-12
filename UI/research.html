@@ -81,11 +81,11 @@
           <li><span class="pipe-n" aria-hidden="true">4</span><b>Energy to spare</b><span class="pipe-d">Production minus host use, every hour</span><code class="pipe-f">step04_read_host_demand</code></li>
           <li><span class="pipe-n" aria-hidden="true">5</span><b>Building demand <span class="pipe-ai" title="Trained models (gradient boosting) were built and tested in this step; the active demand shape is the GoiEner type average">AI</span></b><span class="pipe-d">Barcelona averages + GoiEner hourly shapes</span><code class="pipe-f">step05_forecast_demand</code></li>
           <li><span class="pipe-n" aria-hidden="true">6</span><b>Prices</b><span class="pipe-d">REE PVPC, hour by hour</span><code class="pipe-f">step06_prices_and_battery</code></li>
-          <li><span class="pipe-n" aria-hidden="true">7</span><b>Sharing partners</b><span class="pipe-d">Neighbours within 100 m, hourly coefficients</span><code class="pipe-f">step07_share_energy</code></li>
+          <li><span class="pipe-n" aria-hidden="true">7</span><b>Sharing partners <span class="pipe-opt" title="An optimiser: it tries every group of neighbours within reach and keeps the one that uses the most solar; no trained model">optimiser</span></b><span class="pipe-d">Neighbours within 100 m, hourly coefficients</span><code class="pipe-f">step07_share_energy</code></li>
           <li><span class="pipe-n" aria-hidden="true">8</span><b>Investment</b><span class="pipe-d">25-year NPV, options A and B</span><code class="pipe-f">step08_compare_investment</code></li>
           <li><span class="pipe-n" aria-hidden="true">9</span><b>Website</b><span class="pipe-d">Every number with its source</span><code class="pipe-f">step09_publish_report</code></li>
           </ol>
-          <p class="small"><span class="pipe-ai">AI</span> marks a step where trained models were built and tested. Every other step is a calculation with stated rules.</p>
+          <p class="small"><span class="pipe-ai">AI</span> marks a step where trained models were built and tested; <span class="pipe-opt">optimiser</span> marks a step that searches for the best group with stated rules. Every other step is a calculation with stated rules.</p>
         </div>
         <div id="warnings"></div>
         <p class="eyebrow">Institut Quatre Cantons (CEP9): the real plant in a year</p>

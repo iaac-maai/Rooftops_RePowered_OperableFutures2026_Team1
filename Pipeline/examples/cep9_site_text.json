@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "The prompt for the pipeline graphic says step 07 (partner search) uses AI, but step 07 is an optimiser with no trained model. Step 05 tested trained models, but the active demand method is the GoiEner type average. The graphic tags step 05 only (with that caveat) and not step 07.",
-      "where": "Research tab fixes prompt, task 4; Pipeline/step07_share_energy/README.md and the Evidence section of UI/research.html (optimiser); Pipeline/step05_forecast_demand/README.md (GoiEner type average in use).",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "Two usable roof areas for Institut Quatre Cantons (CEP9): 577.2 m² and 896.8 m².",
       "where": "UI/data/site_data.json facts.usable_m2 = 577.2 (step 02, ICGC LiDAR); site_data.json roof.usable_m2 = 896.8 (current layouts).",
       "next": "Next: team to confirm which is right.",
