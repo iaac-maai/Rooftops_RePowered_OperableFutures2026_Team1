@@ -28,7 +28,9 @@
 
   let map = null, sceneView = null, bcnBuildings = null, osmBuildings = null, orthophotoLayer = null, ownerGraphics = null, sharingGraphics = null, sharingFootprints = null, sharingLabels = null, investmentArcs = null, buildingMarkers = null;
   let sharingSceneLayerView = null, sharingHighlightHandles = [], sharingRenderToken = 0;
-  let investTargets = null, investTargetsFor = null;   // 12 Dec 2026: host and partner outlines the Investment camera fits (drawSharingMap)
+  let investTargets = null, investTargetsFor = null;
+  let partnerColorById = new Map();   // 12 Dec 2026: partner id -> its building's and arc's colour on the map (drawSharingMap)
+  const HOST_RED = '#a7192b';         // the host's marker on the Sharing and Investment maps   // 12 Dec 2026: host and partner outlines the Investment camera fits (drawSharingMap)
   let sharingPartnerColors = new Map();   // neighbour feature -> its link's colour, 'removed' or null (drawSharingMap)
   // Sharing tab radar (sharing-radar.js, 6 Dec 2026): the tab the map last showed, the camera to restore, the 3D links
   let mapTab = null, savedCamera = null, radarTargets = null;
@@ -428,6 +430,17 @@
       const row = box.querySelector(`[data-partner="${x.id}"]`), t = row.querySelector('[role=switch]');
       row.classList.toggle('off', !x.on);
       if (t) t.setAttribute('aria-checked', String(x.on));
+    }
+    colourMapPartners();
+  }
+  // 12 Dec 2026: each "Partners found" row in its building's map colour (icon and the switch when on, ARC_COLORS in the
+  // same order as the map), the host in the host's red; a switched-off row is grey (.off in owner.css)
+  function colourMapPartners() {
+    const box = $('map-partners');
+    if (!box) return;
+    for (const row of box.querySelectorAll('.map-partner')) {
+      const id = row.dataset.partner, c = id === 'host' ? HOST_RED : partnerColorById.get(id);
+      if (c) row.style.setProperty('--pc', c); else row.style.removeProperty('--pc');
     }
   }
 
@@ -2277,6 +2290,7 @@
     // 9 Dec 2026 (Daria): a partner with a link has its building (3D highlight and footprint) in the link's colour;
     // a removed one is not highlighted (grey dashed footprint only)
     sharingPartnerColors = new Map();
+    partnerColorById = new Map();
     for (const feature of shownFeatures) {
       const [lon,lat] = sharingFeaturePoint(feature);
       const id = feature.properties.building_id;
@@ -2293,6 +2307,7 @@
       const coloured = !removed && (invest ? investChosen.includes(feature) : linked);
       const color = invest ? arcColor(ranked, featId(feature), feature) : arcColor(listed, id, feature);
       sharingPartnerColors.set(feature, removed ? 'removed' : coloured ? color : null);
+      partnerColorById.set(featId(feature), color);    // 12 Dec 2026: the "Partners found" row takes its building's colour
       if (cadastralPolygon) sharingFootprints.add(new Graphic({geometry:cadastralPolygon,
         symbol:removed ? {type:'simple-fill',color:[150,150,150,0.18],outline:{color:'#8a8a8a',width:2,style:'dash'}}
           : coloured ? {type:'simple-fill',color:rgba(color, 0.3),outline:{color,width:2.5,style:catastro ? 'solid' : 'dash'}}
@@ -2323,6 +2338,7 @@
         const [lon, lat] = sharingFeaturePoint(feature);
         const color = arcColor(ranked, id, feature);
         sharingPartnerColors.set(feature, color);
+        partnerColorById.set(id, color);
         const footprint = sharingFeaturePolygon(feature);
         arcs.push({lon, lat, color, attributes:{arc:id}, footprint, name:`${typologyLabel(feature)} (${id})`});
         const word = typologyLabel(feature);
@@ -2345,6 +2361,7 @@
     $('legend-sharing').classList.toggle('investment', invest);     // no 500 m ring or straight links drawn there
     // while the radar scans, only the host is highlighted; the guests follow when the scan ends
     radarTargets = {host, neighbours: shownFeatures};
+    colourMapPartners();
     highlightSharingBuildings(host, window.SharingRadar && window.SharingRadar.scanning() ? [] : shownFeatures);
   }
   async function highlightSharingBuildings(host, neighbours) {
