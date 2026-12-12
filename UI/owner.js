@@ -28,6 +28,7 @@
 
   let map = null, sceneView = null, bcnBuildings = null, osmBuildings = null, orthophotoLayer = null, ownerGraphics = null, sharingGraphics = null, sharingFootprints = null, sharingLabels = null, investmentArcs = null, buildingMarkers = null;
   let sharingSceneLayerView = null, sharingHighlightHandles = [], sharingRenderToken = 0;
+  let investTargets = null, investTargetsFor = null;   // 12 Dec 2026: host and partner outlines the Investment camera fits (drawSharingMap)
   let sharingPartnerColors = new Map();   // neighbour feature -> its link's colour, 'removed' or null (drawSharingMap)
   // Sharing tab radar (sharing-radar.js, 6 Dec 2026): the tab the map last showed, the camera to restore, the 3D links
   let mapTab = null, savedCamera = null, radarTargets = null;
@@ -1767,7 +1768,11 @@
       goHome();
       return;
     }
-    if (document.querySelector('[data-view][aria-selected="true"]')?.dataset.view === 'sharing') return radarCamera(b);
+    const tabNow = document.querySelector('[data-view][aria-selected="true"]')?.dataset.view;
+    if (tabNow === 'sharing') return radarCamera(b);
+    // 12 Dec 2026: Energy to spare hides the 3D map; a camera move on a hidden view left a broken camera (zoom 9 at
+    // 300 m, then zoom 25 at 8 m on the next tab), so it waits for the next tab, which moves the camera itself
+    if (tabNow === 'spare') return;
     if (!b.map) {
       sceneView.goTo({center:[b.lon, b.lat], zoom:17, tilt:58, heading:342}, {duration:reducedMotion ? 0 : 1500}).catch(() => {});
       return;
@@ -1779,6 +1784,7 @@
     const az = current && current.owner ? current.owner.azimuth_deg : 180;
     const activeTab = document.querySelector('[data-view][aria-selected="true"]')?.dataset.view;
     const detailView = activeTab === 'sharing' || activeTab === 'investment';
+    if (activeTab === 'investment') return investmentCamera(b);
     if (detailView && neighbourGeoJSON && neighbourGeoJSON.features.length) {
       sceneView.goTo({center:[b.lon,b.lat], zoom:16.2, tilt:54, heading:350}, {duration:reducedMotion ? 0 : 1400}).catch(() => {});
       return;
@@ -1809,6 +1815,29 @@
       else flyTo(current.b);
     }
     if (was === 'sharing') savedCamera = null;
+  }
+  // 12 Dec 2026: the Investment camera, close on the host and its partners like the Sharing radar but tilted: fitted to
+  // the extent of the host outline, the partner outlines and the 150 m ring, with a small margin (the fixed zoom 16.2
+  // put the camera 1.4 km up and showed the whole district). It waits until the map is shown and has its size.
+  const INVEST_RING_M = 150, INVEST_TILT = 55, INVEST_HEADING = 350, INVEST_MARGIN = 1.2;
+  function whenMapShown() {
+    if (!reactiveUtils) return Promise.resolve();
+    return reactiveUtils.whenOnce(() => sceneView.ready && !sceneView.suspended && sceneView.width > 0 && sceneView.height > 0)
+      .then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  }
+  function investmentCamera(b, ms = 1400) {
+    if (!sceneView || !Number.isFinite(b.lon) || !Number.isFinite(b.lat)) return Promise.resolve();
+    const host = new Point({longitude:b.lon, latitude:b.lat, spatialReference:{wkid:4326}});
+    const ring = geometryEngine ? geometryEngine.geodesicBuffer(host, INVEST_RING_M, 'meters') : null;
+    // only this building's outlines: right after a change of building they may still be the previous one's
+    const parts = [ring, ...(investTargetsFor === b.id && investTargets || [])].filter(Boolean);
+    let ext = null;
+    for (const g of parts) ext = ext ? ext.union(g.extent) : g.extent.clone();
+    const target = ext ? ext.expand(INVEST_MARGIN) : host;
+    return whenMapShown().then(() => {
+      if (mapTab !== 'investment' && document.querySelector('[data-view][aria-selected="true"]')?.dataset.view !== 'investment') return;
+      return sceneView.goTo({target, tilt:INVEST_TILT, heading:INVEST_HEADING}, {duration:reducedMotion ? 0 : ms});
+    }).catch(() => {});
   }
   // ---------- Sharing tab radar ----------
   // top-down (tilt 0, north up) on the host, framed so the 500 m ring fits the map panel with room for its label
@@ -2240,6 +2269,11 @@
       if (!investChosen.length && !clickablePartners()) investChosen = neighbourFeatures;
       investChosen = investChosen.slice(0, 5);
     }
+    // 12 Dec 2026: the Investment camera fits the host outline, the partners' outlines and the 150 m ring (investmentCamera)
+    investTargets = invest ? [hostPolygon, ...investChosen.map(sharingFeaturePolygon)].filter(Boolean) : null;
+    const refit = invest && investTargetsFor !== current.b.id;   // a new building on Investment: frame its own partners
+    investTargetsFor = invest ? current.b.id : null;
+    if (refit) investmentCamera(current.b);
     // 9 Dec 2026 (Daria): a partner with a link has its building (3D highlight and footprint) in the link's colour;
     // a removed one is not highlighted (grey dashed footprint only)
     sharingPartnerColors = new Map();
