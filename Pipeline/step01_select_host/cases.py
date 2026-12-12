@@ -106,11 +106,15 @@ def build_map(name):
     map_path(name).write_text(json.dumps(fc, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+# the Research page's "Where the buildings are" map shows these two projects only (12 Dec 2026; P180 removed)
+SITE_MAP_CASES = ("cep9", "a160")
+
+
 def site_cases():
-    """What the website's step 01 map needs, for every case that has a map file."""
+    """What the website's step 01 map needs, for the cases in SITE_MAP_CASES that have a map file."""
     out = []
     for name in case_names():
-        if not map_path(name).exists():
+        if name not in SITE_MAP_CASES or not map_path(name).exists():
             continue
         case = load_case(name)
         roof = case["host"]["roofs"][0]

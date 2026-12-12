@@ -70,10 +70,13 @@ def read_text(path):
     if not path:
         return None
     text = _read(path)
-    extra = set(text) - set(TEXT_KEYS) - {"_comment"}
+    # 12 Dec 2026: "warnings" (the Research page's Overview boxes) lives in the same file but is written to
+    # site_data.json warnings by cep9_real_blocks.py, not into "text"
+    skip = {"_comment", "_comment_warnings", "warnings"}
+    extra = set(text) - set(TEXT_KEYS) - skip
     if extra:
         raise SystemExit(f"{path}: unknown text keys {sorted(extra)}; allowed {TEXT_KEYS}")
-    return {k: v for k, v in text.items() if k != "_comment"}
+    return {k: v for k, v in text.items() if k not in skip}
 
 
 def update_roi(name, data_dir="data", site_data=SITE_DATA, roi_dirs=None, text=None):

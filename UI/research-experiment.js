@@ -17,7 +17,7 @@
         const row = byName.get(name);
         group.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.scenario === name)));
         const guests = row.participants.slice(1).map((id) => names[id] || id);
-        get("experiment-participants").textContent = guests.length ? "Planning-period group: A160 + " + guests.join(", ") + ". Participation is hypothetical." : "Planning-period group: A160 only. No partner was selected.";
+        get("experiment-participants").textContent = guests.length ? "Planning-period group: A160 (Almogàvers 160) + " + guests.join(", ") + ". Participation is hypothetical." : "Planning-period group: A160 (Almogàvers 160) only. No partner was selected.";
         get("experiment-host").textContent = format(row.host_only_used_kwh);
         get("experiment-sharing").textContent = format(row.fixed_share_used_kwh);
         get("experiment-change").textContent = (row.change_in_used_kwh > .5 ? "+" : "") + format(row.change_in_used_kwh);

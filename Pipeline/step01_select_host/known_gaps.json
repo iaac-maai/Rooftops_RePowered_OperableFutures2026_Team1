@@ -1,32 +1,38 @@
 [
   {
-    "gap": "Services not yet tested on many buildings",
-    "status": "Resolved for the three missing outlines (8 Dec 2026): Maria Espinalt, the Llevant fire station and Institut ITAEB have no building in Catastro's INSPIRE service, so their outlines are traced from ICGC LiDAR (points more than 6 m above ground inside the Catastro plot) and saved in step01_select_host/cases/<id>_outline.geojson. The fire station's outline was cut off at the edge of LiDAR sheet 433584; sheet 432584 was downloaded and the station rerun (8 Dec 2026): 949.1 -> 1,222.1 m2, whole plot covered.",
-    "next": "Run smoke_test.py on 10 more Poblenou buildings."
+    "state": "open",
+    "gap": "Floors = highest building part (4 screening buildings)",
+    "status": "Still open only for 4 screening buildings: ATRIUM 22@, Incubadora 165, SA65 and CEM La Mar Bella. Their floor count from the highest building part is more than 1.5 floors off their LiDAR height. They are screening only, not worked examples.",
+    "next": "Look at those 4 on the orthophoto before using their floor area for demand."
   },
   {
-    "gap": "Catastro address differs from the address you typed",
-    "status": "Resolved: both shown (8 Dec 2026). The property card shows the address you typed and the address Catastro lists when they differ (A160: Carrer dels Almogàvers 160 / CL ALMOGAVERS 154; CEP9: Camí Antic de València 37-39 / CL BATISTA 1, the same plot with several street fronts).",
-    "next": "Add a map tap check so the user can confirm the right building."
-  },
-  {
-    "gap": "Heritage protection",
-    "status": "Checked (8 Dec 2026) against Open Data BCN's Catàleg del patrimoni arquitectònic protegit (CC BY 4.0; its shapefile has polygons but no cadastral reference, so the flag goes by overlap with the outline, step01 heritage.py, --heritage data/heritage/bcn_patrimoni.geojson). None of the 5 showcase buildings is protected. Of the CEP9 members, Can Felipa (the old Cotex factory) is protected, level C (bé d'interès urbanístic); Maria Espinalt and the fire station are not.",
-    "next": "Check what level C allows on Can Felipa's roof before counting it as a possible host; the catalogue file is from Nov 2022."
-  },
-  {
-    "gap": "Plots with several buildings",
-    "status": "Every building Catastro has on the plot is now stored (id, area, height) and listed under 'Other buildings on this plot' (8 Dec 2026). Tested on Poblenou plots from candidate_offices.json (Smart 22@, ATRIUM 22@, One Parc) and the 45 largest plots around ATRIUM: Catastro lists one building per plot on all of them (several roofs come as building parts), so the list was only exercised in the offline test.",
-    "next": "Let the user pick another building from the list when a plot has several."
-  },
-  {
-    "gap": "Floors = highest building part",
-    "status": "Checked on 14 buildings (8 Dec 2026, step01 check_floors.py; ASSUMPTION 3.0-3.5 m a floor): the 5 showcase buildings are within 1.5 floors of their LiDAR height. 4 screening candidates are further off: ATRIUM 22@ (12 floors, 50 m), Incubadora 165 (3 floors, 20 m), SA65 (7 floors, 30 m) and CEM La Mar Bella (1 floor, 11.6 m: a sports hall). Floors only feed the step 05 demand estimate, not the roof.",
-    "next": "Look at those 4 on the orthophoto (roof plant, set-back floors, tall halls) before using their floor area for demand."
-  },
-  {
+    "state": "open",
     "gap": "Flat-roof limit was strict",
-    "status": "Checked on 14 buildings (8 Dec 2026, step01 check_floors.py): one candidate passes the 30% flat-cell rule with a median slope over 10 degrees: One Parc Central (30% flat, median 16.8 degrees). The showcase buildings are all under 7.5 degrees.",
+    "status": "Still open, screening only: One Parc Central (30% flat cells, median slope 16.8 degrees) may be pitched or terraced. It is not a worked example.",
     "next": "Look at One Parc's roof on the orthophoto; if it is pitched or terraced, raise its limit or leave it out."
+  },
+  {
+    "state": "resolved",
+    "gap": "Services not yet tested on many buildings",
+    "status": "Resolved: the pipeline has now run on 14 buildings (5 worked examples + 9 screening, UI/data/buildings.json); the 3 outlines missing in Catastro (Maria Espinalt, Llevant fire station, Institut ITAEB) are traced from LiDAR.",
+    "next": ""
+  },
+  {
+    "state": "resolved",
+    "gap": "Catastro address differs from the address you typed",
+    "status": "Resolved: both addresses are shown on the property card.",
+    "next": ""
+  },
+  {
+    "state": "resolved",
+    "gap": "Heritage protection",
+    "status": "Resolved: none of the 5 worked examples is protected (Open Data BCN catalogue). Can Felipa (a CEP9 member, not a host) is level C.",
+    "next": ""
+  },
+  {
+    "state": "resolved",
+    "gap": "Floors = highest building part (neighbours)",
+    "status": "Resolved for neighbours: since 8 Dec 2026 a neighbour's floor area = the sum over its Catastro building parts of footprint x that part's floors (part E, PR #16); offices at EMAS 79 / 97 / 115 kWh/m2 (low / base / high).",
+    "next": ""
   }
 ]

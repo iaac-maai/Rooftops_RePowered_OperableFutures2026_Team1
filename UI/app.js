@@ -124,18 +124,35 @@
     const F = D.facts;
     // every warning says what is wrong AND what we need to look at or change
     const wbox = $("warnings");
+    // 12 Dec 2026: chip "Limitation" (a known limit of the data) or "Check" (the team must confirm something); the
+    // boxes come from Pipeline/examples/cep9_site_text.json via step 09. review: true marks a box still to confirm.
+    // the boxes still to review sit together in one drop-down, so the limitations stay readable above them
+    const toReview = (D.warnings || []).filter((w) => w.review);
+    let reviewBox = null;
+    if (toReview.length) {
+      reviewBox = el("details", { class: "review-list" });
+      el("summary", { text: `${toReview.length} CHECK boxes for the team to review (added ${toReview[0].date || ""})`.replace(" ()", "") }, reviewBox);
+    }
     for (const w of D.warnings || []) {
-      const b = el("div", { class: "banner" }, wbox);
-      el("b", { text: "Check" }, b);
+      const kind = (w.chip || "Check").toLowerCase();
+      const b = el("div", { class: "banner banner-" + kind, "data-review": w.review ? "true" : "false" }, w.review ? reviewBox : wbox);
+      el("b", { text: w.chip || "Check" }, b);
       const t = el("span", {}, b);
       t.appendChild(document.createTextNode(w.text + " "));
-      if (w.next) el("em", { class: "next", text: "Next: " + w.next }, t);
+      // a "next" that already starts with its own label ("Limitation: ...") is shown as it is
+      if (w.where) {
+        const d = el("details", { class: "banner-where" }, t);
+        el("summary", { text: "Where each value comes from" }, d);
+        el("p", { text: w.where }, d);
+      }
+      if (w.next) el("em", { class: "next", text: /^[A-Z][a-z]+:/.test(w.next) ? w.next : "Next: " + w.next }, t);
+      if (w.review && w.date) el("small", { class: "banner-date", text: "Added for review " + w.date }, t);
     }
+    if (reviewBox) wbox.appendChild(reviewBox);
     const stats = [
       ["Solar generated each year", F.solar_kwh, fmt(F.solar_kwh.v), "kWh"],
       ["Used by the host alone", F.host_self_share, pct(F.host_self_share.v), ""],
       ["Used with neighbours", F.shared_used_share, pct(F.shared_used_share.v), ""],
-      ["Battery size tested", F.battery_chosen_kwh, F.battery_chosen_kwh.v > 0 ? fmt(F.battery_chosen_kwh.v) : "None", F.battery_chosen_kwh.v > 0 ? "kWh" : ""],
     ];
     const host = $("hero-stats");
     for (const [label, f, value, unit] of stats) {
@@ -153,34 +170,93 @@
   function addrKey(t) { return norm(t).split(" ").filter((w) => w && !ADDR_SKIP.has(w)).join(" "); }
   const USE = { "4_3_publicServices": "Public services", "4_1_office": "Office", "1_residential": "Residential", "3_industrial": "Industrial", "4_2_retail": "Retail" };
 
+  // 12 Dec 2026: the two project names used everywhere on this page (the Research tab is the research, not one building)
+  const PROJECT = { cep9: "Institut Quatre Cantons (CEP9)", a160: "A160 (Almogàvers 160)" };
+  const NOT_ANALYSED = "not analysed for this building";
+  // a polygon's area in m² from lon/lat rings (local flat projection; good to well under 1% at this size)
+  function ringArea(ring) {
+    const lat0 = ring.reduce((a, q) => a + q[1], 0) / ring.length, kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
+    let a = 0;
+    for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; a += p[0] * kx * q[1] * ky - q[0] * kx * p[1] * ky; }
+    return Math.abs(a) / 2;
+  }
+  function outlineArea(fc) {
+    let a = 0;
+    for (const f of (fc && fc.features) || []) {
+      const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
+      for (const p of polys) a += ringArea(p[0]) - p.slice(1).reduce((t, h) => t + ringArea(h), 0);
+    }
+    return a || null;
+  }
+
+  // Step 1 (12 Dec 2026): every property we studied, from data/buildings.json: the 5 worked examples first, then the
+  // screening buildings. CEP9 and A160 have a step 01 record in site_data.json; the others show what their
+  // <id>_owner.json / <id>_case.json hold, and "—" with "not analysed for this building" for the rest.
   function property(D) {
     const S = D.step01 || { properties: [], gaps: [] };
-    const known = S.properties;
+    const recs = { cep9: S.properties.find((r) => r.refcat === "3241428DF3834A"), a160: S.properties.find((r) => r.refcat === "2635601DF3823F") };
     const dl = $("known-props"), kb = $("known-buttons"), msg = $("search-msg"), card = $("prop-card");
-    for (const r of known) {
-      el("option", { value: r.query }, dl);
-      const b = el("button", { type: "button", class: "pill", text: (r.query || r.catastro_address).replace(/, Barcelona$/, "") }, kb);
-      b.addEventListener("click", () => { $("addr").value = r.query; show(r); });
-    }
+    const ORDER = ["cep9", "esc_pereiv", "esc_bogatell", "p180", "a160"];
+    let list = [];
+    const nameOf = (b) => PROJECT[b.id] || b.name;
+    fetch("data/buildings.json").then((r) => r.json()).then((B) => {
+      list = B.buildings.slice().sort((a, b) => (b.showcase - a.showcase) || ((ORDER.indexOf(a.id) + 99) % 99 - (ORDER.indexOf(b.id) + 99) % 99));
+      kb.replaceChildren();
+      kb.className = "bcards";
+      for (const b of list) {
+        el("option", { value: nameOf(b) }, dl);
+        const c = el("button", { type: "button", class: "bcard", "data-id": b.id, "aria-pressed": "false" }, kb);
+        el("b", { text: nameOf(b) }, c);
+        el("span", { class: "bcard-tag" + (b.showcase ? " worked" : ""), text: b.showcase ? "Worked example" : "Screening only" }, c);
+        el("small", { text: b.address }, c);
+        c.addEventListener("click", () => { $("addr").value = nameOf(b); pick(b); });
+      }
+      pick(list.find((b) => b.id === "cep9") || list[0]);
+    }).catch(() => { msg.textContent = "The list of studied buildings (data/buildings.json) could not be loaded."; });
+
     function field(dlist, k, v, src) {
       const box = el("div", {}, dlist);
       el("dt", { text: k }, box);
       const dd = el("dd", {}, box);
-      dd.appendChild(document.createTextNode(v == null || v === "" ? "–" : v));
-      if (src) el("small", { text: src }, dd);
+      const none = v == null || v === "";
+      dd.appendChild(document.createTextNode(none ? "—" : v));
+      if (none) el("small", { text: NOT_ANALYSED }, dd);
+      else if (src) el("small", { text: src }, dd);
     }
-    function show(r) {
+    function pick(b) {
+      for (const c of kb.children) c.setAttribute("aria-pressed", String(c.dataset.id === b.id));
       card.hidden = false;
-      $("prop-title").textContent = r.query + " · " + (r.analysed ? "full roof assessment" : "building outline only");
-      const f = $("prop-facts"), fd = $("prop-detail-facts");
-      f.replaceChildren(); fd.replaceChildren();
+      $("prop-title").textContent = nameOf(b) + " · " + (b.showcase ? "worked example" : "screening only");
+      const f = $("prop-facts"), fd = $("prop-detail-facts"), w = $("prop-warn");
+      f.replaceChildren(); fd.replaceChildren(); w.replaceChildren();
+      if (recs[b.id]) { $("prop-chip").dataset.kind = "measured"; $("prop-chip").textContent = "measured · Catastro, ICGC"; showStep01(recs[b.id], b); return; }
+      $("prop-chip").dataset.kind = "modelled";
+      $("prop-chip").textContent = "modelled · " + b.id + "_owner.json";
+      const files = [fetch(`data/${b.id}_owner.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`data/${b.id}_case.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)];
+      Promise.all(files).then(([o, k]) => {
+        if (kb.querySelector('[aria-pressed="true"]')?.dataset.id !== b.id) return;   // another building was picked meanwhile
+        const area = o ? outlineArea(o.outline) : null;
+        const src = o && o.roof_source === "pvgis_only" ? "PVGIS only (no LiDAR scan for this roof)" : o ? "ICGC LiDAR roof scan, building outline, PVGIS" : null;
+        field(f, "Address", b.address, "data/buildings.json");
+        field(f, "Address in Catastro", null);
+        field(f, "Building type", b.kind, "data/buildings.json");
+        field(f, "Building height", null);
+        field(f, "Roof area", area ? "about " + fmt(area, 0) + " m²" : null, `the building outline in ${b.id}_owner.json`);
+        field(f, "Usable roof for panels", o && o.usable_m2 != null ? fmt(o.usable_m2, 0) + " m²" : null, "step 02, " + b.id + "_owner.json");
+        field(f, "Roof shape", null);
+        field(f, "Sources", src, k ? `${b.id}_owner.json, ${b.id}_case.json` : `${b.id}_owner.json`);
+        if (o && o.note) el("p", { class: "small", text: o.note }, w);
+        if (b.pending) el("p", { class: "small", text: "Pending: " + b.pending }, w);
+      });
+    }
+    function showStep01(r, b) {
+      const f = $("prop-facts"), fd = $("prop-detail-facts"), w = $("prop-warn");
       const rf = r.roof || {};
-      // 8 Dec 2026: the address the user typed and Catastro's, both on the card when they differ
       const typed = r.typed_address || (/^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(r.query || "") ? null : r.query);
-      if (typed && r.catastro_address && addrKey(typed) !== addrKey(r.catastro_address)) {
-        field(f, "Address you typed", typed, r.typed_address_source || "your search");
-        field(f, "Address in Catastro", r.catastro_address, "Catastro: same plot, the address Catastro lists");
-      } else field(fd, "Address in Catastro", r.catastro_address, "Catastro");
+      // both addresses on the card (Data gaps: resolved 8 Dec 2026)
+      field(f, "Address", typed || b.address, r.typed_address_source || "your search");
+      field(f, "Address in Catastro", r.catastro_address, "Catastro: same plot, the address Catastro lists");
       field(fd, "Cadastral reference", r.refcat, "Catastro");
       field(fd, "Coordinates", r.lat != null ? `${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}` : null, r.geocoder ? "geocoder: " + r.geocoder : "");
       field(fd, "Year built", r.year_built, "Catastro");
@@ -190,74 +266,106 @@
       field(f, "Roof area", r.footprint_area_m2 != null ? fmt(r.footprint_area_m2, 0) + " m²" : null, r.footprint_source === "lidar" ? "traced from LiDAR (no building in Catastro)" : "Catastro");
       field(fd, "LiDAR sheets", (r.lidar_tiles || []).map((t) => (t.match(/1km(\d+)/) || [, t])[1]).join(", "), "ICGC Territorial LiDAR");
       field(f, "Roof shape", r.flat_roof == null ? null : (r.flat_roof ? "flat" : "sloped") + (rf.flat_share != null ? `: ${pct(rf.flat_share)} of cells under 5°, median slope ${fmt(rf.median_slope_deg, 1)}°` : ""), "modelled from LiDAR");
+      field(f, "Sources", "Catastro INSPIRE, ICGC LiDAR" + (r.heritage_source ? ", Open Data BCN heritage catalogue" : ""), "step 01 record in site_data.json");
       field(fd, "Roof height range", rf.roof_height_min != null ? `${fmt(rf.roof_height_min, 1)} to ${fmt(rf.roof_height_max, 1)} m` : null, "LiDAR");
-      // 8 Dec 2026: the Open Data BCN heritage catalogue (step01 heritage.py); heritage_level is new
-      field(fd, "Heritage protected", r.heritage_protected == null ? (r.heritage_level ? `no, but ${r.heritage_level}` : "unknown, not checked yet")
+      field(fd, "Heritage protected", r.heritage_protected == null ? (r.heritage_level ? `no, but ${r.heritage_level}` : null)
         : (r.heritage_protected ? `yes${r.heritage_level ? ": level " + r.heritage_level : ""}` : (r.heritage_level ? `no, but inside ${r.heritage_level}` : "no, not in the catalogue")),
-        r.heritage_source ? "Open Data BCN heritage catalogue (CC BY 4.0)" : "see gaps below");
-      // 8 Dec 2026: every other building Catastro has on this plot (step01 plot_buildings, new field)
+        r.heritage_source ? "Open Data BCN heritage catalogue (CC BY 4.0)" : "");
       const others = (r.plot_buildings || []).filter((x) => !x.picked);
       if (others.length) field(fd, "Other buildings on this plot", others.map((x) =>
         `${x.id}: ${x.area_m2 != null ? fmt(x.area_m2, 0) + " m²" : "no outline"}${x.height_m != null ? `, ${fmt(x.height_m, 1)} m high` : ""}`).join("; "), "Catastro");
-      const w = $("prop-warn");
-      w.replaceChildren();
       for (const t of r.warnings || []) {
-        const b = el("div", { class: "banner" }, w);
-        el("b", { text: "Check" }, b);
-        const sp = el("span", {}, b);
+        const bx = el("div", { class: "banner" }, w);
+        el("b", { text: "Check" }, bx);
+        const sp = el("span", {}, bx);
         sp.appendChild(document.createTextNode(t + " "));
         el("em", { class: "next", text: "Check the roof constraints and layout notes before relying on this estimate." }, sp);
       }
-      if (!r.analysed) {
-        const b = el("div", { class: "banner" }, w);
-        el("b", { text: "Check" }, b);
-        const sp = el("span", {}, b);
-        sp.appendChild(document.createTextNode("Only the building outline is available for this location. "));
-        el("em", { class: "next", text: "Solar and sharing estimates are not available for this building yet. Case study: " + D.meta.case + "." }, sp);
-      }
       if (r.about) el("p", { class: "small", text: r.about }, w);
     }
+    // the search box filters the list by name or address; Look up opens the first building left
+    const matches = (b, q) => q.split(" ").filter(Boolean).every((wd) => norm(nameOf(b) + " " + b.name + " " + b.address).includes(wd));
+    $("addr").addEventListener("input", () => {
+      const q = norm($("addr").value);
+      let n = 0;
+      for (const c of kb.children) { const b = list.find((x) => x.id === c.dataset.id); const ok = !q || matches(b, q); c.hidden = !ok; n += ok; }
+      msg.textContent = q && !n ? "No studied building matches. The list shows every building we studied." : "";
+    });
     $("search").addEventListener("submit", (e) => {
       e.preventDefault();
       const q = norm($("addr").value);
-      if (!q) { msg.textContent = "Enter an address or choose a listed building."; return; }
-      const hit = known.find((r) => [r.query, r.catastro_address, r.refcat].some((t) => norm(t).includes(q) || q.includes(norm(t))))
-        || known.find((r) => q.split(" ").filter((w) => w.length > 2).every((w) => norm(r.query + " " + r.catastro_address).includes(w)));
-      if (hit) { msg.textContent = ""; show(hit); return; }
+      if (!q) { msg.textContent = "Type a name or an address, or choose a building below."; return; }
+      const hit = list.find((b) => matches(b, q));
+      if (hit) { msg.textContent = ""; pick(hit); return; }
       card.hidden = true;
-      msg.textContent = "This demo contains results only for the listed case studies. Choose one above to explore its estimates.";
+      msg.textContent = "No studied building matches. This page shows only the 14 buildings we studied; searching does not start a new assessment.";
     });
+    gapsTable(S.gaps);
+  }
+
+  // 12 Dec 2026: "Still open" gaps in a table; "Resolved" ones in their own closed drop-down, one line each
+  // (step01_select_host/known_gaps.json, field state)
+  function gapsTable(gaps) {
+    const open = gaps.filter((x) => x.state !== "resolved"), done = gaps.filter((x) => x.state === "resolved");
     const g = $("gaps-table");
     const hr = el("tr", {}, el("thead", {}, g));
-    for (const h of ["Gap", "Where it stands", "What to do next"]) el("th", { text: h }, hr);
+    for (const h of ["Still open", "Where it stands", "What to do next"]) el("th", { text: h }, hr);
     const tb = el("tbody", {}, g);
-    for (const x of S.gaps) {
+    for (const x of open) {
       const r = el("tr", {}, tb);
       el("td", { text: x.gap }, r); el("td", { text: x.status }, r); el("td", { text: x.next }, r);
     }
-    const first = known.find((r) => r.analysed) || known[0];
-    if (first) { $("addr").value = first.query; show(first); }
+    const ul = $("gaps-resolved");
+    if (!ul) return;
+    ul.replaceChildren();
+    for (const x of done) { const li = el("li", {}, ul); el("b", { text: x.gap + ": " }, li); li.appendChild(document.createTextNode(x.status.replace(/^Resolved[^:]*:\s*/, ""))); }
+    $("gaps-resolved-count").textContent = String(done.length);
   }
 
-  // Step 01: where the host and participant buildings are, on a street map
-  function siteMap(D) {
-    const cases = (D.step01 && D.step01.cases) || [];
-    if (!cases.length || !window.L) return;
-    $("s1-map-card").hidden = false;
-    const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-    const dark = matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light"
-      || document.documentElement.dataset.theme === "dark";
-    const map = L.map("s1-map", { scrollWheelZoom: false });
+  // 12 Dec 2026: the owner tabs' map colours (owner.js): host red #bd1e32; a partner's colour = ARC_COLORS by its place
+  // in the case's neighbour list (CEP9: Can Felipa, Maria Espinalt, the fire station, as in cep9_sharing.geojson; the
+  // 30 homes, never on a map, take the next colour); a neighbour that is not a partner #c9b8a8. The same member colours
+  // are used in this page's Sharing charts.
+  const HOST_MAP = "#bd1e32", NOT_PARTNER = "#c9b8a8";
+  const MEMBER = {
+    can_felipa: { color: "#1f5fd6", name: "Can Felipa civic centre" },
+    maria_espinalt: { color: "#18a6c9", name: "Institut Maria Espinalt" },
+    bombers_llevant: { color: "#3fcf74", name: "Llevant fire station" },
+    homes_30: { color: "#5b1a8f", name: "30 homes" },
+  };
+  function icgcMap(id, opts = {}) {
+    const map = L.map(id, { scrollWheelZoom: false, ...opts });
     L.tileLayer("https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wmts/topografic-gris/MON3857NW/{z}/{x}/{y}.png", {
       maxZoom: 20, maxNativeZoom: 19,
       attribution: 'Base map &copy; <a href="https://www.icgc.cat/">Institut Cartogràfic i Geològic de Catalunya</a> (CC BY 4.0)',
     }).addTo(map);
-    if (dark) $("s1-map").classList.add("dark-tiles");
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light"
+      || document.documentElement.dataset.theme === "dark";
+    if (dark) $(id).classList.add("dark-tiles");
+    return map;
+  }
+  function mapLegend(host, rows) {
+    host.replaceChildren();
+    for (const [cls, k, t] of rows) {
+      const s = el("span", {}, host);
+      const i = el("i", { class: cls }, s);
+      i.style.setProperty("--k", k); if (k) i.style.background = k;
+      s.appendChild(document.createTextNode(t));
+    }
+  }
+
+  // Step 1: where the host and participant buildings are, on a street map. Two projects only (12 Dec 2026).
+  function siteMap(D) {
+    const cases = ((D.step01 && D.step01.cases) || []).filter((c) => PROJECT[c.case]).sort((a, b) => (b.case === "cep9") - (a.case === "cep9"));
+    if (!cases.length || !window.L) return;
+    $("s1-map-card").hidden = false;
+    const map = icgcMap("s1-map");
     const layer = L.layerGroup().addTo(map);
     const short = (n) => n.replace(/\s*\(.*\)\s*/, "").replace(/^Oficines /, "");
+    const colorOf = (c, p) => (p.role === "host" ? HOST_MAP : c.case === "cep9" && MEMBER[p.id] ? MEMBER[p.id].color : NOT_PARTNER);
     const pick = $("s1-casepick");
     const buttons = cases.map((c) => {
-      const b = el("button", { type: "button", text: c.case.toUpperCase() + " · " + c.role.replace(/ (end-to-end )?(test )?case$/, "") }, pick);
+      const b = el("button", { type: "button", text: PROJECT[c.case] }, pick);
       b.addEventListener("click", () => draw(c));
       return b;
     });
@@ -265,35 +373,30 @@
     function draw(c) {
       buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(cases[i] === c)));
       layer.clearLayers();
-      const host = css("--s1"), guest = css("--s2");
       const ring = L.circle([c.host.lat, c.host.lon], { radius: 100, color: css("--ink-3"), weight: 1.5, dashArray: "4 4", fill: false, interactive: false }).addTo(layer);
       for (const f of c.map.features) {
-        const p = f.properties, col = p.role === "host" ? host : guest;
+        const p = f.properties, col = colorOf(c, p);
         const traced = p.footprint_source === "lidar";
-        const tip = `${p.name}<br>${p.refcat || "no cadastral ref"} · footprint: ${p.footprint_source === "lidar" ? "LiDAR trace" : p.footprint_source}`;
+        const name = p.role === "host" ? PROJECT[c.case] : p.name;
+        const tip = `${name}<br>${p.refcat || "no cadastral ref"} · footprint: ${traced ? "LiDAR trace" : p.footprint_source}`;
         const shape = f.geometry.type === "Point"
           ? L.circleMarker([p.lat, p.lon], { radius: 7, color: col, weight: 2, fillOpacity: 0.5 })
           : L.geoJSON(f, { style: { color: col, weight: 2, fillColor: col, fillOpacity: 0.35, dashArray: traced ? "5 4" : null } });
         shape.bindPopup(tip).addTo(layer);
-        const at = f.geometry.type === "Point" ? [p.lat, p.lon] : shape.getBounds().getCenter();  // label on the building, not the input point
+        const at = f.geometry.type === "Point" ? [p.lat, p.lon] : shape.getBounds().getCenter();
         L.marker(at, { opacity: 0, interactive: false, keyboard: false })
-          .bindTooltip(short(p.name), { permanent: true, direction: "top", className: "map-label", offset: [0, -4] }).addTo(layer);
+          .bindTooltip(p.role === "host" ? PROJECT[c.case] : short(p.name), { permanent: true, direction: "top", className: "map-label", offset: [0, -4] }).addTo(layer);
       }
       const bounds = L.featureGroup(layer.getLayers().filter((l) => l !== ring)).getBounds()
-        .extend(L.latLng(c.host.lat, c.host.lon).toBounds(220));  // the 100 m ring, plus a margin
+        .extend(L.latLng(c.host.lat, c.host.lon).toBounds(220));
       map.fitBounds(bounds, { padding: [24, 24] });
-
-      const lg = $("s1-map-legend");
-      lg.replaceChildren();
-      for (const [cls, k, t] of [["", host, "host roof"], ["", guest, "participant (Catastro footprint)"], ["dash", guest, "participant (footprint traced from LiDAR)"], ["ring", "", "100 m: the tool's default wiring reach"]]) {
-        const s = el("span", {}, lg);
-        const i = el("i", { class: cls }, s);
-        i.style.setProperty("--k", k); if (k) i.style.background = k;
-        s.appendChild(document.createTextNode(t));
-      }
-      $("s1-map-note").textContent = c.name + ". Click a building for its cadastral reference." +
-        (c.unlocated.length ? ` Not on the map (no address yet): ${c.unlocated.join(", ")}.` : "");
-
+      const rows = [["", HOST_MAP, PROJECT[c.case] + " (host)"]];
+      if (c.case === "cep9") for (const f of c.map.features) { const m = MEMBER[f.properties.id]; if (m) rows.push(["", m.color, m.name + " (member)"]); }
+      else rows.push(["", NOT_PARTNER, "candidate guest in the step 1 case (not one of the Sharing tab's partners)"]);
+      rows.push(["dash", "", "dashed outline: footprint traced from LiDAR (no building in Catastro)"], ["ring", "", "100 m: the tool's default reach"]);
+      mapLegend($("s1-map-legend"), rows);
+      $("s1-map-note").textContent = PROJECT[c.case] + ". Click a building for its cadastral reference." +
+        (c.unlocated.length ? ` Not on the map (location private or unknown): ${c.unlocated.join(", ")}.` : "");
       const t = $("s1-case-table");
       t.replaceChildren();
       const hr = el("tr", {}, el("thead", {}, t));
@@ -301,51 +404,71 @@
       const tb = el("tbody", {}, t);
       for (const p of c.participants) {
         const r = el("tr", {}, tb);
-        for (const v of [p.name, p.role, p.address || "unknown", p.refcat || "unknown",
+        const name = /\(host/.test(p.name) || p.role === "host" ? PROJECT[c.case] + " (host)" : p.name;
+        for (const v of [name, p.role, p.address || "unknown", p.refcat || "unknown",
           p.distance_m != null ? fmt(p.distance_m, 0) + " m" : "–", p.footprint_m2 != null ? fmt(p.footprint_m2, 0) + " m²" : "–"]) el("td", { text: v }, r);
       }
     }
-    draw(cases[0].case === "cep9" ? cases[0] : cases.find((c) => c.case === "cep9") || cases[0]);
+    draw(cases.find((c) => c.case === "cep9") || cases[0]);
   }
 
+  // 12 Dec 2026: "Which neighbours should share?" for Institut Quatre Cantons (CEP9), with the Sharing tab's words and
+  // colours: Solar used by the host (Host consumption #438766), Shared nearby (#df8055), Still to the grid (#9aa49d),
+  // Owner earns. Route names as on the owner page (owner.js CONN). At most 5 groups, each labelled with its partners.
+  const ROUTE = { legal_hourly: "Legal, hourly coefficients", legal: "Legal, fixed", legal_fee0: "Legal, fixed", wired: "Own cables" };
+  const SHARE_COL = { host: "#438766", shared: "#df8055", grid: "#9aa49d" };
   function match(D) {
     const M = D.match || {};
     const modes = Object.keys(M);
     if (!modes.length) return;
     $("match-card").hidden = false;
-    const label = { wired: "Wired directly (any city)", legal: "Spanish legal: fixed shares, no cable" };
-    const state = { mode: modes.includes("wired") ? "wired" : modes[0] };
+    const state = { mode: modes.includes("legal") ? "legal" : modes[0] };
     const seg = $("matchmode");
     seg.replaceChildren();
     for (const m of modes) {
-      const b = el("button", { type: "button", "aria-pressed": String(m === state.mode), text: label[m] || m }, seg);
+      const b = el("button", { type: "button", "aria-pressed": String(m === state.mode), text: ROUTE[m] || m }, seg);
       b.addEventListener("click", () => { state.mode = m; for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); draw(); });
     }
     function draw() {
-      const R = M[state.mode], b = R.best, a = R.host_alone;
-      $("match-what").textContent = `${R.what[0].toUpperCase() + R.what.slice(1)}. Reach used here: ${fmt(R.reach_m)} m. ${fmt(R.candidates.length)} buildings were in reach; ${fmt(R.tried)} groups of them were tried${R.exhaustive ? " (every possible group)" : " (local search)"}. The winner wastes the least solar, then earns the owner the most. A building only counts if it adds at least ${fmt(R.min_gain_kwh)} kWh a year, and a group has at most ${R.max_guests} guests.`;
+      const R = M[state.mode], b = R.best, a = R.host_alone, G = R.generated_kwh;
+      const nm = (id) => (MEMBER[id] && MEMBER[id].name) || ((R.candidates.find((x) => x.building_id === id) || {}).name) || id;
+      const hostUsed = a.used_kwh, split = (g) => ({ host: hostUsed, shared: Math.max(0, g.used_kwh - hostUsed), grid: g.to_grid_kwh });
+      $("match-what").textContent = `Step 07, one optimiser: ${R.what}. Reach used here: ${fmt(R.reach_m)} m. ${fmt(R.candidates.length)} buildings were in reach; ${fmt(R.tried)} groups of them were tried${R.exhaustive ? " (every possible group)" : " (local search)"}. The winner wastes the least solar, then earns the owner the most. A building only counts if it adds at least ${fmt(R.min_gain_kwh)} kWh a year, and a group has at most ${R.max_guests} guests. Solar made in this run: ${fmt(G)} kWh a year.`;
       const st = $("match-stats");
       st.replaceChildren();
-      for (const [l, v, u] of [["Solar used, host alone", pct(a.used_share), ""], ["Solar used, best group", pct(b.used_share), ""],
-        ["Sent to the grid, best group", fmt(b.to_grid_kwh), "kWh"], ["Owner earns, best group", "€" + fmt(b.owner_eur), "a year"]]) {
+      const sp = split(b);
+      for (const [l, v, u, col] of [["Solar used by the host", fmt(sp.host), `kWh · ${pct(sp.host / G)} of production`, SHARE_COL.host],
+        ["Shared nearby", fmt(sp.shared), `kWh · ${pct(sp.shared / G)} of production`, SHARE_COL.shared],
+        ["Still to the grid", fmt(sp.grid), `kWh · ${pct(sp.grid / G)} of production`, SHARE_COL.grid],
+        ["Owner earns", "€" + fmt(b.owner_eur), "a year", ""]]) {
         const s2 = el("div", { class: "stat" }, st);
+        if (col) s2.style.borderTopColor = col;
         el("span", { class: "label", text: l }, s2);
         const vv = el("span", { class: "value", text: v }, s2);
-        if (u) el("small", { text: u }, vv);
+        el("small", { text: " " + u }, vv);
         s2.appendChild(chip({ kind: "modelled", src: "steps 07-08", note: "optimise.py" }));
       }
+      // one bar per group, split into the three parts of production
+      const rows = [{ buildings: [], ...a }, ...R.top.slice(0, 5)];
+      const host = $("match-comparison");
+      host.replaceChildren();
+      rows.forEach((g, i) => {
+        const line = el("div", { class: "comparison-row stacked" + (i === 1 ? " pick" : "") }, host);
+        el("span", { class: "comparison-label", text: i === 0 ? "Host alone" : g.buildings.map(nm).join(" + ") }, line);
+        const track = el("span", { class: "comparison-track" }, line);
+        const p = split(g);
+        for (const k of ["host", "shared", "grid"]) {
+          const bar = el("i", { class: "comparison-bar", title: `${{ host: "Solar used by the host", shared: "Shared nearby", grid: "Still to the grid" }[k]}: ${fmt(p[k])} kWh` }, track);
+          bar.style.width = (p[k] / G * 100) + "%"; bar.style.background = SHARE_COL[k];
+        }
+        el("b", { class: "comparison-value", text: pct(g.used_kwh / G) + " used" }, line);
+      });
+      legend($("match-legend"), [{ label: "Solar used by the host", color: SHARE_COL.host }, { label: "Shared nearby", color: SHARE_COL.shared }, { label: "Still to the grid", color: SHARE_COL.grid }]);
       const t = $("match-table");
       t.replaceChildren();
       const hr = el("tr", {}, el("thead", {}, t));
-      ["Group", "Used", "To the grid", "Owner €/yr", "Guests save €/yr"].forEach((h, i) => el("th", { text: h, class: i ? "n" : "" }, hr));
+      ["Group", "Solar used", "Still to the grid", "Owner €/yr", "Guests save €/yr"].forEach((h, i) => el("th", { text: h, class: i ? "n" : "" }, hr));
       const tb = el("tbody", {}, t);
-      const nm = (id) => { const c = R.candidates.find((x) => x.building_id === id); return (c && (c.name || c.building_id)) || id; };
-      const rows = [{ buildings: [], ...a, used_share: a.used_share }, ...R.top.slice(0, 6)];
-      comparisonBars($("match-comparison"), rows.map((g, i) => ({
-        label: i === 0 ? "Host alone" : `Group ${i} · ${g.buildings.length} neighbours`,
-        value: g.used_share * 100,
-        kind: i === 0 ? "measured" : "model",
-      })), 100, "% of solar");
       rows.forEach((g, i) => {
         const r = el("tr", { class: i === 1 ? "pick" : "" }, tb);
         el("td", { text: i === 0 ? "Host alone" : g.buildings.map(nm).join(" + ") }, r);
@@ -354,8 +477,14 @@
         el("td", { class: "n", text: "€" + fmt(g.owner_eur) }, r);
         el("td", { class: "n", text: i === 0 ? "–" : "€" + fmt(g.guests_save_eur) }, r);
       });
-      $("match-note").textContent = "Each building in the best group adds: " + b.marginal.map((m) => `${nm(m.building)} ${fmt(m.adds_kwh)} kWh`).join(", ") + " a year. Building use is an estimate, not meters. " +
-        (state.mode === "legal" ? "Fixed shares are our simple rule (use in sunny hours); CEP9's real shares are not published." : "");
+      const ad = $("match-adds");
+      ad.replaceChildren();
+      const ah = el("tr", {}, el("thead", {}, ad));
+      for (const h of ["Building in the best group", "Adds, kWh a year"]) el("th", { text: h, class: h.startsWith("Adds") ? "n" : "" }, ah);
+      const ab = el("tbody", {}, ad);
+      for (const m of b.marginal) { const r = el("tr", {}, ab); el("td", { text: nm(m.building) }, r); el("td", { class: "n", text: fmt(m.adds_kwh) }, r); }
+      $("match-note").textContent = "Building use is an estimate, not meters. " +
+        (state.mode === "legal" ? "Fixed shares here are our simple rule (use in sunny hours), not CEP9's real 30/13/13/14/30 split." : "Own cables: the split can change every hour to follow use.");
     }
     draw();
   }
@@ -364,7 +493,7 @@
     const F = D.facts;
     const addr = D.roof.address || D.meta.address, usable = D.roof.usable_m2 != null ? D.roof.usable_m2 : F.usable_m2.v;
     $("roof-lede").textContent = addr + ": " + fmt(usable) + " square metres of usable roof. Compare panel layouts and estimated yearly solar output.";
-    if (D.roof.separate) $("roof-lede").textContent += " " + (D.roof.below_note || "Roof potential is shown separately from the other results.");
+    if (D.roof.below_note) $("roof-lede").textContent += " " + D.roof.below_note;
     if (D.compare && D.compare.file) {
       $("compare-card").hidden = false;
       $("compare-img").src = /^(data:|https?:)/.test(D.compare.file) ? D.compare.file : "data/" + D.compare.file;
@@ -386,16 +515,38 @@
     const actualV = tabs.find((v) => v.actual);
     const tabHost = $("layoutpick");
     tabHost.replaceChildren();
+    // 12 Dec 2026: names from option-labels.js, as on the Roof potential tab
+    const OL = window.OptionLabels;
+    const nameOf = (v) => (v.actual ? OL.layout("as_installed") : OL.layout(v.panel_wp + "_" + v.option + (v.south ? "_south" : "")));
     for (const v of tabs) {
-      const b = el("button", { type: "button", "aria-pressed": String(keyOf(v) === state.key), text: v.actual ? "Actual" : `${({ 540: "Commercial Standard", 420: "Residential Standard" })[v.panel_wp] || v.panel_wp + " W"}, ${v.name.toLowerCase()}` }, tabHost);
+      const b = el("button", { type: "button", "aria-pressed": String(keyOf(v) === state.key), text: nameOf(v) }, tabHost);
       b.addEventListener("click", () => {
         state.key = keyOf(v);
         for (const x of tabHost.children) x.setAttribute("aria-pressed", String(x === b));
         draw();
       });
     }
+    // Panel orientation (12 Dec 2026), the Roof potential tab's switch: South layouts from data/cep9_owner.json, the same
+    // file the owner tabs read. South is shown only to compare; Sharing and Investment always use East-West.
+    state.orient = "ew";
+    let owner = null, ownerLoad = null;
+    const orientHost = $("orientpick");
+    for (const [k, label] of [["ew", OL.ORIENT.ew], ["south", OL.ORIENT.south]]) {
+      const b = el("button", { type: "button", "aria-pressed": String(k === state.orient), "data-v": k, text: label }, orientHost);
+      b.addEventListener("click", () => {
+        state.orient = k;
+        for (const x of orientHost.children) x.setAttribute("aria-pressed", String(x === b));
+        if (k === "south" && !owner) {
+          ownerLoad = ownerLoad || fetch("data/cep9_owner.json").then((r) => r.json()).then((o) => { owner = o; addSouthRows(); });
+          ownerLoad.then(draw).catch(() => { $("layout-rule").textContent = "The South layouts (data/cep9_owner.json) could not be loaded."; });
+        } else draw();
+      });
+    }
+    const southOf = (v) => {
+      const L = owner && owner.layouts[`${v.panel_wp}_${v.option}_south`];
+      return L ? { ...L, south: true, key: `${v.panel_wp}_${v.option}_south` } : null;
+    };
     validation(tabs);
-    ruleChange(D.roof.rule_change, actualV);
 
     // table of every layout
     const t = $("layout-table");
@@ -405,7 +556,7 @@
     const tb = el("tbody", {}, t);
     const rows = V.map((v) => {
       const r = el("tr", {}, tb);
-      el("td", { text: v.name }, r);
+      el("td", { text: nameOf(v) + (v.actual ? "" : " · " + OL.ORIENT.ew) }, r);
       el("td", { text: v.panel_wp + " W" }, r);
       el("td", { class: "n", text: fmt(v.panels) }, r);
       el("td", { class: "n", text: fmt(v.kwp, v.actual ? 2 : 1) }, r);
@@ -413,18 +564,36 @@
       el("td", { class: "n", text: fmt(v.kwh_per_kwp) }, r);
       return [v, r];
     });
-    const usedV = V.find((v) => v.option === chosen.option && v.panel_wp === chosen.panel_wp);
-    $("layout-used").textContent = "The rest of the page uses " + (usedV ? usedV.name.toLowerCase() + " with " + usedV.panel_wp + " W panels" : "the selected layout") + ". Choose another option above to compare roof scenarios.";
+    // 12 Dec 2026: the money and sharing sections use the real plant (East-West rerun of 8 Dec 2026, roi_summary.json)
+    const roiRun = D.roi && (D.roi[D.default_conn] || Object.values(D.roi)[0]);
+    $("layout-used").textContent = `Sharing and Investment on this page use the real plant: ${actualV ? fmt(actualV.panels) + " panels in blocks B, C and D, " : ""}${OL.layout("as_installed")}, ${OL.ORIENT.ew}` +
+      (roiRun ? `, ${fmt(roiRun.kwp, 2)} kWp.` : ".") + " The other layouts are what-ifs on the same roof, treated as empty.";
+    function addSouthRows() {
+      for (const v of V.filter((x) => !x.actual)) {
+        const sv = southOf(v);
+        if (!sv) continue;
+        const r = el("tr", {}, tb);
+        el("td", { text: OL.layout(sv.key) }, r);
+        el("td", { text: sv.panel_wp + " W" }, r);
+        el("td", { class: "n", text: fmt(sv.panels) }, r);
+        el("td", { class: "n", text: fmt(sv.kwp, 1) }, r);
+        el("td", { class: "n", text: fmt(sv.yearly_kwh) }, r);
+        el("td", { class: "n", text: fmt(sv.kwh_per_kwp) }, r);
+        rows.push([sv.key, r]);
+      }
+    }
 
     function draw() {
-      const v = pick();
-      if (!v) return;
-      for (const [rv, r] of rows) r.classList.toggle("pick", rv === v);
+      const v0 = pick();
+      if (!v0) return;
+      const v = state.orient === "south" && !v0.actual && southOf(v0) ? southOf(v0) : v0;
+      for (const [rv, r] of rows) r.classList.toggle("pick", rv === v || rv === v.key);
+      $("south-note").hidden = state.orient !== "south";
       $("monthly-chip").dataset.kind = v.actual ? "reported" : "modelled";
       $("monthly-chip").textContent = v.actual ? "reported total · our monthly shape" : "modelled · step 03";
       $("layout-rule").textContent = v.actual
         ? "Published CEP9 installation data. Compare the modelled roof layout with the panels reported on the real roof."
-        : v.name + ": " + v.rule + (v.blocks ? " " + v.blocks + " blocks." : "");
+        : nameOf(v) + (v.south ? ` (rows facing south, tilted ${fmt(v.tilt_deg)}°)` : ` (${OL.ORIENT.ew} pairs)`) + ": " + v.rule + (v.blocks ? ". " + v.blocks + " blocks." : "");
       const st = $("layout-stats");
       st.replaceChildren();
       for (const [label, val, unit] of [["Panels", fmt(v.panels), ""], ["Peak power", fmt(v.kwp, v.actual ? 2 : 1), "kWp"],
@@ -441,8 +610,10 @@
       // one y-axis for every layout, so switching layouts compares like with like
       const m = v.monthly_kwh || D.roof.monthly_kwh;
       const f = frame($("monthly"), 560, 240, { l: 48, r: 8, t: 22, b: 26 });
-      const max = niceMax(Math.max(...V.flatMap((x) => x.monthly_kwh || m)));
-      const full = (V.find((x) => x.option === "max" && x.panel_wp === v.panel_wp) || {}).monthly_kwh;
+      const southM = owner ? Object.values(owner.layouts).filter((x) => x.orientation === "south").map((x) => x.monthly_kwh) : [];
+      const max = niceMax(Math.max(...V.flatMap((x) => x.monthly_kwh || m), ...southM.flat()));
+      const full = v.south ? (southOf({ panel_wp: v.panel_wp, option: "max" }) || {}).monthly_kwh
+        : (V.find((x) => x.option === "max" && x.panel_wp === v.panel_wp) || {}).monthly_kwh;
       yAxis(f, max, 4, (x) => fmt(x), "kWh");
       const bw = f.iw / 12;
       const defs = el("defs", {}, f.svg);
@@ -483,6 +654,7 @@
         (actualV && actualV.obstacles && actualV.obstacles.length ? "blue dashed = skylights; " : "") + "darker = produces more; cream = usable roof; only placed panels are drawn";
       $("how-card").hidden = !!v.actual;
       if (v.actual) { drawActual(v); return; }
+      if (v.south) { drawSouth(v); return; }
       // panel drawing: same frame for every layout, same colours for every layout of one panel model
       const all = V.flatMap((x) => x.panel_list);
       const outlines = D.roof.outlines || [], usableA = D.roof.usable_areas || [], reservedA = D.roof.reserved_areas || [];
@@ -537,40 +709,6 @@
       const vk = v.panel_list.map((p) => p.k);
       $("panel-note").textContent = v.panels ? `${fmt(Math.min(...vk))} to ${fmt(Math.max(...vk))} kWh a year per panel. Tilt ${fmt(D.roof.tilt_deg)}°, mean shade loss ${pct(v.mean_shade_loss)}.` : "No block on this roof is big enough for this layout. Next: try the other panel size, or check whether the block rules in options.py are too strict for this roof.";
     }
-    // old vs new layout rules (30 Nov 2026): the rules, then the same roof laid out with each rule set
-    function ruleChange(rc, act) {
-      if (!rc) return;
-      $("rules-card").hidden = false;
-      $("rules-lede").textContent = `On ${rc.date} the layout rules changed for every roof, not for one site: panels are now placed block-first (tidy rectangles of whole East-West pairs on one shared grid, from the LiDAR alone), for every option and panel size. The neat-block sizes and walkway were tuned on this roof against the real plant; A160 is the independent test.`;
-      const t = $("rules-table");
-      t.replaceChildren();
-      const hr = el("tr", {}, el("thead", {}, t));
-      for (const h of ["Rule", "Old", "New"]) el("th", { text: h }, hr);
-      const tb = el("tbody", {}, t);
-      for (const [name, o, n] of rc.rules) {
-        const tr = el("tr", {}, tb);
-        el("td", { text: name }, tr);
-        el("td", { text: o }, tr);
-        el(o === n ? "span" : "b", { text: n }, el("td", {}, tr));
-      }
-      const r = $("rules-runs");
-      r.replaceChildren();
-      const h2 = el("tr", {}, el("thead", {}, r));
-      for (const h of [`This roof, ${rc.panel_wp} W ${rc.option === "neat" ? "neat blocks" : rc.option}`, "Panels", "kWp", "kWh a year", "kWh per kWp"]) el("th", { text: h, class: h === "Panels" || h === "kWp" || h.startsWith("kWh") ? "n" : "" }, h2);
-      const b2 = el("tbody", {}, r);
-      const rows = [...rc.runs];
-      if (act) rows.push({ label: `Real plant (${act.source})`, panels: act.panels, kwp: act.kwp, yearly_kwh: act.yearly_kwh, kwh_per_kwp: act.kwh_per_kwp });
-      for (const x of rows) {
-        const tr = el("tr", {}, b2);
-        el("td", { text: x.label }, tr);
-        el("td", { class: "n", text: fmt(x.panels) }, tr);
-        el("td", { class: "n", text: fmt(x.kwp, 2) }, tr);
-        el("td", { class: "n", text: fmt(x.yearly_kwh) }, tr);
-        el("td", { class: "n", text: fmt(x.kwh_per_kwp) }, tr);
-      }
-      $("rules-note").textContent = rc.note || "";
-    }
-
     function validation(tabs) {
       const act = tabs.find((v) => v.actual);
       const roofs = D.roof.roofs && D.roof.roofs.length
@@ -665,6 +803,41 @@
       }
     }
 
+    // a South layout (12 Dec 2026) from cep9_owner.json: lon/lat outline, usable roof, panels and the real plant's blocks,
+    // drawn on a local flat projection; darker = more kWh, on the same colour steps as the East-West plans
+    function drawSouth(v) {
+      const feats = v.geojson.features, rings = (fc) => ((fc && fc.features) || []).flatMap((f) => f.geometry.type === "Polygon" ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map((p) => p[0]));
+      const outl = rings(owner.outline), use = rings(owner.usable), real = ((owner.real && owner.real.outline && owner.real.outline.features) || []).filter((f) => f.properties.in_use !== false).map((f) => f.geometry.coordinates[0]);
+      const all = [...outl, ...feats.map((f) => f.geometry.coordinates[0])].flat();
+      const lat0 = all.reduce((a, q) => a + q[1], 0) / all.length, kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
+      const xs = all.map((q) => q[0] * kx), ys = all.map((q) => q[1] * ky);
+      const x0 = Math.min(...xs) - 2, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 2, y1 = Math.max(...ys) + 2;
+      const scale = 300 / Math.max(x1 - x0, y1 - y0);
+      const g = frame($("panels"), (x1 - x0) * scale + 20, (y1 - y0) * scale + 20, { l: 10, r: 10, t: 10, b: 10 });
+      g.svg.setAttribute("aria-label", `Panel plan, ${nameOf(v)}, Institut Quatre Cantons (CEP9)`);
+      const P = (q) => (10 + (q[0] * kx - x0) * scale).toFixed(1) + "," + (10 + (y1 - q[1] * ky) * scale).toFixed(1);
+      const d = (r) => "M" + r.map(P).join("L") + "Z";
+      for (const r of outl) el("path", { d: d(r), fill: css("--paper-2"), stroke: css("--ink-3"), "stroke-width": 1.2 }, g.svg);
+      for (const r of use) el("path", { d: d(r), fill: css("--solar-soft"), stroke: "none" }, g.svg);
+      const ks = Object.values(owner.layouts).filter((x) => x.orientation === "south" && x.panel_wp === v.panel_wp).flatMap((x) => x.geojson.features.map((f) => f.properties.kwh));
+      const kmin = Math.min(...ks), kmax = Math.max(...ks), seq = ["--seq-2", "--seq-3", "--seq-4", "--seq-5"].map(css);
+      for (const f of feats) {
+        const k = f.properties.kwh, tt = kmax > kmin ? (k - kmin) / (kmax - kmin) : 1;
+        const r = el("path", { d: d(f.geometry.coordinates[0]), fill: seq[Math.min(3, Math.floor(tt * 4))], stroke: css("--panel"), "stroke-width": 0.6 }, g.svg);
+        r.addEventListener("pointermove", (evt) => showTip(evt, "Panel", [{ value: fmt(k) + " kWh/yr", label: "" }]));
+        r.addEventListener("pointerleave", hideTip);
+      }
+      for (const r of real) {
+        el("path", { d: d(r), fill: "none", stroke: css("--panel"), "stroke-width": 3, "pointer-events": "none" }, g.svg);
+        el("path", { d: d(r), fill: "none", stroke: css("--actual"), "stroke-width": 1.4, "pointer-events": "none" }, g.svg);
+      }
+      const vk = feats.map((f) => f.properties.kwh);
+      $("panel-note").textContent = `${fmt(Math.min(...vk))} to ${fmt(Math.max(...vk))} kWh a year per panel. Rows facing south (azimuth ${fmt(owner.south.azimuth_deg)}°), tilted ${fmt(v.tilt_deg)}°, mean shade loss ${pct(v.mean_shade_loss)}. ${owner.south.note}`;
+      const host = $("funnel");
+      host.className = "note"; host.textContent = "The step-by-step panel counts (fit, shaded, weak, loose) are worked out for the East-West layouts only.";
+      $("funnel-legend").replaceChildren();
+    }
+
     function drawActual(v) {
       const host = $("panels");
       const ph = v.photo, b = ph ? ph.bounds_25831 : null;
@@ -702,46 +875,21 @@
     draw();
   }
 
-  function hourlyComparison(D) {
-    const days = D.days || {};
-    const keys = Object.keys(days).filter((k) => Array.isArray(days[k].solar) && Array.isArray(days[k].use_host));
-    const picker = $("production-daypick");
-    if (!picker || !keys.length) return;
-    let active = keys[0];
-    picker.replaceChildren();
-    const buttons = keys.map((key) => {
-      const b = el("button", { type: "button", "aria-pressed": String(key === active), text: key.replaceAll("_", " ") }, picker);
-      b.addEventListener("click", () => {
-        active = key;
-        buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(keys[i] === active)));
-        draw();
-      });
-      return b;
-    });
-    function draw() {
-      const day = days[active];
-      const solar = day.solar.slice(0, 24).map(Number);
-      const demand = day.use_host.slice(0, 24).map(Number);
-      const max = niceMax(Math.max(0, ...solar, ...demand));
-      const f = frame($("production-demand-chart"), 730, 300, { l: 58, r: 12, t: 28, b: 42 });
-      f.svg.setAttribute("aria-label", `Hourly solar production and building demand for ${day.date || active}`);
-      yAxis(f, max, 4, (v) => fmt(v), "kWh per hour");
-      hourAxis(f, 24);
-      const solarColor = css("--accent");
-      const demandColor = css("--ink-2");
-      el("path", { d: linePath(solar, f, max, 24), fill: "none", stroke: solarColor, "stroke-width": 3 }, f.svg);
-      el("path", { d: linePath(demand, f, max, 24), fill: "none", stroke: demandColor, "stroke-width": 3 }, f.svg);
-      crosshair(f, 24, (h) => `${day.date || active} · ${String(h).padStart(2, "0")}:00`, (h) => [
-        { label: "Solar production", value: `${fmt(solar[h], 1)} kWh`, color: solarColor },
-        { label: "Building demand", value: `${fmt(demand[h], 1)} kWh`, color: demandColor },
-      ]);
-      legend($("production-demand-legend"), [
-        { label: "Solar production", color: solarColor, line: true },
-        { label: "Building demand", color: demandColor, line: true },
-      ]);
-      $("production-demand-note").textContent = "Example day: " + (day.date || active) + ". Solar and building demand are estimated for this scenario, not measured at the building.";
-    }
-    draw();
+  // CEP9's hourly file, the one the owner tabs read (data/hourly/cep9.json): loaded once for the day charts below
+  let cep9Hourly = null;
+  const hourlyCep9 = () => (cep9Hourly = cep9Hourly || fetch("data/hourly/cep9.json").then((r) => { if (!r.ok) throw new Error("hourly/cep9.json"); return r.json(); }));
+  const failNote = (id) => () => { const n = $(id); if (n) n.textContent = "The hourly data (data/hourly/cep9.json) could not be loaded."; };
+
+  // 12 Dec 2026: the Energy to spare tab's day chart (hourly-charts.js), always Institut Quatre Cantons (CEP9), the real
+  // plant: Production, Host consumption and the shaded Spare solar, on its three days (open weekday, closed weekend
+  // day, August weekday)
+  function hourlyComparison() {
+    if (!window.HourlyCharts) return;
+    hourlyCep9().then((H) => {
+      const scen = H.scenarios.includes("base") ? "base" : H.scenarios[0];
+      HourlyCharts.drawDay({ section: "production-card", options: "production-daypick", chart: "production-demand-chart",
+        legend: "production-demand-legend", note: "production-demand-note" }, "research-cep9", HourlyCharts.spareDaySource(H, scen, H.layout));
+    }).catch(failNote("production-demand-note"));
   }
 
   function surplus(D) {
@@ -813,83 +961,100 @@
     draw();
   }
 
-  const BCOL = ["--s1", "--s2", "--s3", "--s7"];
+  // 12 Dec 2026: Institut Quatre Cantons (CEP9): solar and members' use across a day, from data/hourly/cep9.json (the
+  // owner tabs' file), on its three days. Solar = Production #d5a532 (filled); the host = Host consumption #438766, dashed,
+  // drawn on top (Institut Maria Espinalt uses the same 2018 school average, so the two lines overlap); each member in
+  // its map colour (MEMBER).
+  const HOST_LINE = "#438766", SOLAR = "#d5a532";
   function neighbours(D) {
-    $("nb-eyebrow").textContent = "Potential nearby users";
-    $("nb-lede").textContent = "Compare nearby building demand with solar the host does not use. Locations and demand are estimates, not confirmed participants.";
+    $("nb-eyebrow").textContent = "4 - Sharing options · Institut Quatre Cantons (CEP9)";
+    $("nb-lede").textContent = "Compare the members' hourly use with the solar of the real plant. Demand is estimated, not metered; the members are CEP9's real members.";
     const B = D.buildings;
-    const colors = B.map((_, i) => css(BCOL[i] || "--ink-3"));
-    let daytype = "weekday", season = "spring_autumn";
-    // solar and use from the same months (step09_publish_report/site_views.py season_profiles)
-    const SS = D.host.solar_by_season;
-    const SL = D.host.season_labels || {};
-    const use = (b) => (b.profile_by_season ? b.profile_by_season[season][daytype] : b.profile[daytype]);
-    const who = (b) => (b.id === "host" ? b.label : `${b.label} (${b.distance_label || fmt(b.distance_m) + " m"})`);
-    let solar;
-    function draw() {
-      solar = SS ? SS[season][daytype] : D.roof.solar_day_by_month[6];
+    const labelOf = (b) => (b.id === "host" ? PROJECT.cep9 + " (host)" : (MEMBER[b.id] || {}).name || b.label);
+    const colorOf = (b) => (b.id === "host" ? HOST_LINE : (MEMBER[b.id] || {}).color || css("--ink-3"));
+    let day = "open_weekday";
+    function draw(H) {
+      const d = H.days[day], scen = H.scenarios.includes("base") ? "base" : H.scenarios[0];
+      const solar = d.production_kwh, host = d.demand_kwh[scen];
+      const members = B.filter((b) => b.id !== "host" && d.partner_demand_kwh && d.partner_demand_kwh[b.id]);
       const f = frame($("profiles"), 720, 280, { l: 44, r: 10, t: 24, b: 26 });
-      const all = [solar, ...B.map((b) => use(b))];
+      f.svg.setAttribute("aria-label", `${PROJECT.cep9}: solar and members' use, ${d.label}`);
+      const all = [solar, host, ...members.map((b) => d.partner_demand_kwh[b.id])];
       const max = niceMax(Math.max(...all.flat()));
       yAxis(f, max, 4, (v) => fmt(v, max < 5 ? 1 : 0), "kWh per hour");
       hourAxis(f, 24);
       const area = linePath(solar, f, max, 24) + `L${f.m.l + (23.5 / 24) * f.iw},${f.m.t + f.ih}L${f.m.l + (0.5 / 24) * f.iw},${f.m.t + f.ih}Z`;
-      el("path", { d: area, fill: css("--solar-soft"), stroke: css("--solar"), "stroke-width": 2 }, f.svg);
-      B.forEach((b, i) => el("path", { d: linePath(use(b), f, max, 24), fill: "none", stroke: colors[i], "stroke-width": 2 }, f.svg));
-      crosshair(f, 24, (i) => String(i).padStart(2, "0") + ":00 · " + (SL[season] || season) + " · " + daytype,
-        (i) => [{ value: fmt(solar[i], 1) + " kWh", label: "solar, same months", color: css("--solar") },
-          ...B.map((b, k) => ({ value: fmt(use(b)[i], 1) + " kWh", label: who(b), color: colors[k] }))]);
-      legend($("profiles-legend"), [{ label: `Solar, ${(SL[season] || season).toLowerCase()} average`, color: css("--solar") }, ...B.map((b, i) => ({ label: who(b), color: colors[i], line: true }))]);
+      el("path", { d: area, fill: SOLAR, "fill-opacity": 0.22, stroke: SOLAR, "stroke-width": 2 }, f.svg);
+      for (const b of members) el("path", { d: linePath(d.partner_demand_kwh[b.id], f, max, 24), fill: "none", stroke: colorOf(b), "stroke-width": 2 }, f.svg);
+      el("path", { d: linePath(host, f, max, 24), fill: "none", stroke: HOST_LINE, "stroke-width": 2.5, "stroke-dasharray": "6 4" }, f.svg);
+      crosshair(f, 24, (i) => String(i).padStart(2, "0") + ":00 · " + d.label,
+        (i) => [{ value: fmt(solar[i], 1) + " kWh", label: "Production", color: SOLAR }, { value: fmt(host[i], 1) + " kWh", label: labelOf({ id: "host" }), color: HOST_LINE },
+          ...members.map((b) => ({ value: fmt(d.partner_demand_kwh[b.id][i], 1) + " kWh", label: labelOf(b), color: colorOf(b) }))]);
+      const lg = $("profiles-legend");
+      legend(lg, [{ label: "Production (solar)", color: SOLAR }, { label: labelOf({ id: "host" }) + ", dashed", color: HOST_LINE, line: true },
+        ...members.map((b) => ({ label: labelOf(b), color: colorOf(b), line: true }))]);
+      const same = members.find((b) => b.id === "maria_espinalt");
+      if (same) el("span", { class: "small", text: "Institut Quatre Cantons and Institut Maria Espinalt use the same school average, so their lines overlap." }, lg);
+      $("profiles-note").textContent = `${d.day}. Production = the real plant's modelled hourly solar (data/hourly/cep9.json). Each building's use is estimated, not metered (${H.demand_source}).`;
     }
-    for (const [id, set] of [["daytype", (v) => { daytype = v; }], ["season", (v) => { season = v; }]]) {
-      $(id).addEventListener("click", (e) => {
-        const b = e.target.closest("button"); if (!b) return;
-        set(b.dataset.v);
-        for (const x of $(id).children) x.setAttribute("aria-pressed", String(x === b));
-        draw();
-      });
-    }
-    draw();
+    const seg = $("memberday");
+    hourlyCep9().then((H) => {
+      seg.replaceChildren();
+      for (const k of Object.keys(H.days)) {
+        const b = el("button", { type: "button", "aria-pressed": String(k === day), "data-v": k, text: H.days[k].label }, seg);
+        b.addEventListener("click", () => { day = k; for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); draw(H); });
+      }
+      draw(H);
+    }).catch(failNote("profiles-note"));
     // list
+    const colors = B.map(colorOf);
     const list = $("blist");
     B.forEach((b, i) => {
       const r = el("div", { class: "brow" }, list);
-      el("span", { class: "dot", style: "background:" + colors[i] }, r);
+      el("span", { class: "dot", style: "background:" + (b.id === "host" ? HOST_MAP : colors[i]) }, r);
       const t = el("div", {}, r);
-      el("div", { text: b.label }, t);
+      el("div", { text: labelOf(b) }, t);
       el("div", { class: "meta", text: (b.id === "host" ? "Host · " : (b.distance_label === "location private" ? "location private · " : b.distance_label + " away · ")) + b.kind + " · " + (b.source.startsWith("proxy") ? "estimated use" : b.source) }, t);
       el("div", { class: "num", text: fmt(b.yearly_kwh) + " kWh/yr" }, r);
     });
-    // map
-    const H0 = D.host_latlon;
-    const C = D.candidates;
-    const toXY = (lat, lon) => [(lon - H0[1]) * 111320 * Math.cos((H0[0] * Math.PI) / 180), (lat - H0[0]) * 110540];
-    const all = C.map((c) => ({ ...c, xy: toXY(c.lat, c.lon) }));
-    const pts = all.filter((p) => p.distance_m <= D.max_distance_m * 2.5);       // far ones are listed below instead
-    const far = all.filter((p) => p.distance_m > D.max_distance_m * 2.5);
-    const reach = Math.max(D.max_distance_m * 1.15, ...pts.map((p) => Math.hypot(...p.xy))) + 20;
-    const S = 300, k = S / 2 / reach;
-    const f = frame($("map"), S, S, { l: 0, r: 0, t: 0, b: 0 });
-    el("circle", { cx: S / 2, cy: S / 2, r: D.max_distance_m * k, fill: css("--accent-soft"), stroke: css("--accent"), "stroke-dasharray": "4 4" }, f.svg);
-    el("text", { x: S / 2 + D.max_distance_m * k * 0.71 + 4, y: S / 2 - D.max_distance_m * k * 0.71, text: D.max_distance_m + " m" }, f.svg);
-    const joined = B.map((b) => b.id);
-    for (const p of pts) {
-      const x = S / 2 + p.xy[0] * k, y = S / 2 - p.xy[1] * k;
-      const i = joined.indexOf(p.building_id);
-      const c = i >= 0 ? colors[i] : css("--grid-ink");
-      el("line", { x1: S / 2, y1: S / 2, x2: x, y2: y, stroke: c, "stroke-width": 1, opacity: i >= 0 ? 0.8 : 0.4 }, f.svg);
-      const dot = el("circle", { cx: x, cy: y, r: 7, fill: c, stroke: css("--panel"), "stroke-width": 2 }, f.svg);
-      if (i >= 0) el("text", { x: x + 10, y: y + 4, text: p.building_id.replace(/_/g, " ") }, f.svg);
-      dot.addEventListener("pointermove", (evt) => showTip(evt, p.building_id.replace(/_/g, " "), [{ value: p.distance_m + " m", label: p.use_type + " · " + (i >= 0 ? "joins" : "too far") }]));
-      dot.addEventListener("pointerleave", hideTip);
-    }
-    el("rect", { x: S / 2 - 8, y: S / 2 - 8, width: 16, height: 16, rx: 3, fill: colors[0], stroke: css("--panel"), "stroke-width": 2 }, f.svg);
-    el("text", { x: S / 2 + 12, y: S / 2 + 18, text: "host" }, f.svg);
-    const out = all.filter((p) => p.distance_m > D.max_distance_m);
-    const how = [...new Set(C.map((c) => c.distance_source).filter(Boolean))];
-    $("map-note").textContent = "Dots at each building's position; buildings whose location is private are drawn at the host. Distances: " +
-      (how.length ? how.join("; ") : "between building centres") + " (see the member list's notes). Hover a dot for details. " +
-      (out.length ? "Too far (grey" + (far.length ? ", or off the plan" : "") + "): " + out.map((p) => p.building_id.replace(/_/g, " ") + " " + p.distance_m + " m").join(", ") + "." : "");
+    reachMap();
+  }
+
+  // 12 Dec 2026: "Within reach" is a street map like Step 1's (ICGC base map): the Institut's outline and the real
+  // outlines of Can Felipa, the Llevant fire station and Institut Maria Espinalt (data/cep9_sharing.geojson), in the
+  // owner tabs' map colours, the tool's default 100 m reach, labels pushed away from the group's centre so they do not
+  // overlap. The 30 homes have no marker: their locations are private.
+  function reachMap() {
+    const note = $("map-note");
+    note.textContent = "The 30 homes' locations are private. CEP9 itself shares up to 2 km.";
+    if (!window.L) { $("reach-map").textContent = "The street map could not load (Leaflet unavailable)."; return; }
+    fetch("data/cep9_sharing.geojson").then((r) => r.json()).then((G) => {
+      const map = icgcMap("reach-map", { zoomSnap: 0.25 });
+      map.fitBounds(L.geoJSON(G).getBounds(), { paddingTopLeft: [110, 50], paddingBottomRight: [70, 50] });    // a view first: Leaflet draws shapes only on a map with one
+      const layer = L.featureGroup().addTo(map);
+      const shapes = G.features.map((f) => {
+        const p = f.properties, host = p.role === "host";
+        const col = host ? HOST_MAP : (MEMBER[p.id] || {}).color || NOT_PARTNER;
+        const traced = p.footprint_source === "lidar";
+        const name = host ? PROJECT.cep9 : (MEMBER[p.id] || {}).name || p.name;
+        const g = L.geoJSON(f, { style: { color: col, weight: 2, fillColor: col, fillOpacity: 0.4, dashArray: traced ? "5 4" : null } })
+          .bindPopup(`${name}<br>${p.refcat || "no cadastral ref"} · footprint: ${traced ? "LiDAR trace" : p.footprint_source}`).addTo(layer);
+        return { g, name, host, col };
+      });
+      const centre = layer.getBounds().getCenter();
+      for (const s of shapes) {
+        const c = s.g.getBounds().getCenter(), dx = c.lng - centre.lng, dy = c.lat - centre.lat;
+        // the host label goes left (Can Felipa, 10 m away, sits just south-east of it, its label below); the others
+        // above or below, away from the group's centre, so no label runs off the map's sides
+        const dir = s.host ? "left" : dy < 0 ? "bottom" : "top";
+        L.marker(c, { opacity: 0, interactive: false, keyboard: false })
+          .bindTooltip(s.name, { permanent: true, direction: dir, className: "map-label", offset: { left: [-6, 0], right: [6, 0], top: [0, -6], bottom: [0, 6] }[dir] }).addTo(map);
+      }
+      const h = shapes.find((s) => s.host);
+      if (h) L.circle(h.g.getBounds().getCenter(), { radius: 100, color: css("--ink-3"), weight: 1.5, dashArray: "4 4", fill: false, interactive: false }).addTo(map);
+      mapLegend($("reach-legend"), [["", HOST_MAP, PROJECT.cep9 + " (host)"],
+        ...shapes.filter((s) => !s.host).map((s) => ["", s.col, s.name]), ["ring", "", "100 m: the tool's default reach"]]);
+    }).catch((err) => { console.error("reachMap", err); $("reach-map").textContent = "data/cep9_sharing.geojson could not be loaded."; });
   }
 
   function prices(D) {
@@ -905,7 +1070,7 @@
     legend($("price-legend"), years.map((y) => ({ label: y + " average", color: cols[y], line: true })));
     const t = P.typical;
     const lo = t.indexOf(Math.min(...t)), hi = t.indexOf(Math.max(...t));
-    $("prices-lede").textContent = `On an average day the regulated price is lowest around ${String(lo).padStart(2, "0")}:00 (€${fmt(t[lo], 3)}/kWh) and highest around ${String(hi).padStart(2, "0")}:00 (€${fmt(t[hi], 3)}/kWh). In 2025 the evening was dearer than midday on ${F.evening_days.v} of 365 days. That gap is what a battery can earn from.`;
+    $("prices-lede").textContent = `On an average day the regulated price is lowest around ${String(lo).padStart(2, "0")}:00 (€${fmt(t[lo], 3)}/kWh) and highest around ${String(hi).padStart(2, "0")}:00 (€${fmt(t[hi], 3)}/kWh). In 2025 the evening was dearer than midday on ${F.evening_days.v} of 365 days.`;
     const horizons = Object.entries(D.prices.model.horizons);
     const series = [
       {key:"model",label:"Gradient boosting",color:css("--s1")},
@@ -980,96 +1145,6 @@
     }
   }
 
-  function battery(D) {
-    const F = D.facts, B = D.battery;
-    const chosen = B.chosen_with_guests;
-    $("battery-answer").textContent = chosen > 0
-      ? `Yes: with the guests, a ${fmt(chosen)} kWh battery pays for itself.`
-      : `Not at today's prices. At an assumed €${fmt(F.lfp_price.v)} per kWh, no battery size pays for itself here. For the ${D.meta.host_kind || "host"} alone, a 5 kWh LFP battery would only break even at about €${fmt(F.lfp5_break_even.v)} per kWh. With ${D.buildings.length - 1} guests, ${pct(F.shared_used_share.v)} of the solar is already used without one.`;
-    const sel = $("btype");
-    for (const t of B.types) el("option", { value: t.id, text: t.label }, sel);
-    function draw() {
-      const type = B.types.find((t) => t.id === sel.value);
-      const rows = B.sizing_host.filter((r) => r.battery_type === type.id && r.battery_kwh > 0);
-      const f = frame($("sizing"), 720, 260, { l: 52, r: 10, t: 24, b: 30 });
-      const max = niceMax(Math.max(...rows.flatMap((r) => [r.yearly_gain_eur, r.yearly_cost_eur])));
-      yAxis(f, max, 4, (v) => "€" + fmt(v), "€ per year");
-      const gw = f.iw / rows.length, bw = Math.min(26, (gw - 10) / 2);
-      const cg = css("--s1"), cc = css("--s2");
-      rows.forEach((r, i) => {
-        const x = f.m.l + i * gw + gw / 2;
-        for (const [j, v, c, lab] of [[-1, r.yearly_gain_eur, cg, "gain"], [1, r.yearly_cost_eur, cc, "cost"]]) {
-          const h = (v / max) * f.ih;
-          const rect = el("rect", { x: x + (j < 0 ? -bw - 1 : 1), y: f.m.t + f.ih - h, width: bw, height: Math.max(h, 0.5), rx: 3, fill: c }, f.svg);
-          rect.addEventListener("pointermove", (evt) => showTip(evt, `${fmt(r.battery_kwh)} kWh ${type.id}`, [
-            { value: "€" + fmt(r.yearly_gain_eur), label: "gain a year", color: cg },
-            { value: "€" + fmt(r.yearly_cost_eur), label: "cost a year", color: cc },
-            { value: "€" + fmt(r.break_even_eur_per_kwh), label: "break-even price per kWh" },
-            { value: fmt(r.cycles_per_year), label: "cycles a year" }]));
-          rect.addEventListener("pointerleave", hideTip);
-        }
-        el("text", { x, y: f.h - 10, "text-anchor": "middle", text: fmt(r.battery_kwh) + " kWh" }, f.svg);
-      });
-      legend($("sizing-legend"), [{ label: "Owner's yearly gain from the battery", color: cg }, { label: "Battery's yearly cost (price ÷ life + upkeep)", color: cc }]);
-      $("type-note").textContent = `${type.label}: €${fmt(type.capex_eur_per_kwh)}/kWh installed, ${pct(type.round_trip)} round trip, ${fmt(type.cycle_life)} cycles, ${type.calendar_years} years. ${type.notes}`;
-    }
-    sel.addEventListener("change", draw);
-    draw();
-
-    // example days
-    const names = { summer_weekday: "Summer weekday", summer_sunday: "Summer Sunday + Monday", winter_weekday: "Winter weekday" };
-    const pick = $("daypick");
-    let key = "summer_sunday";
-    for (const k of Object.keys(D.days)) {
-      const b = el("button", { type: "button", "aria-pressed": String(k === key), "data-v": k, text: names[k] || k }, pick);
-    }
-    pick.addEventListener("click", (e) => {
-      const b = e.target.closest("button"); if (!b) return;
-      key = b.dataset.v;
-      for (const x of pick.children) x.setAttribute("aria-pressed", String(x === b));
-      drawDay();
-    });
-    $("day-note").textContent = (B.shown_is_illustration
-      ? `The agent picks no battery here, so this shows what a ${fmt(B.shown_kwh)} kWh LFP battery would do, as an illustration.`
-      : `The chosen ${fmt(B.shown_kwh)} kWh battery.`) +
-      " Each hour the solar goes to the host first, then the guests, then the battery, and only the rest leaves the site. The battery never charges from the grid. Typical-year prices.";
-    function drawDay() {
-      const d = D.days[key];
-      const n = d.solar.length;
-      const series = [
-        { k: "to_host", label: "Solar → host", color: css("--s1") },
-        { k: "to_guests", label: "Solar → guests", color: css("--s2") },
-        { k: "charge", label: "Solar → battery", color: css("--s7") },
-        { k: "export", label: "Solar → grid (wasted)", color: css("--grid-ink") },
-      ];
-      const f = frame($("daychart"), 720, 250, { l: 44, r: 10, t: 24, b: 26 });
-      const tot = d.solar.map((_, i) => series.reduce((s, x) => s + d[x.k][i], 0) + d.battery_out[i]);
-      const max = niceMax(Math.max(...tot, 1));
-      yAxis(f, max, 4, (v) => fmt(v, max < 5 ? 1 : 0), "kWh per hour");
-      hourAxis(f, n);
-      const bw = f.iw / n;
-      for (let i = 0; i < n; i++) {
-        let y = f.m.t + f.ih;
-        const stack = [...series, { k: "battery_out", label: "Battery → buildings", color: css("--s3") }];
-        for (const s of stack) {
-          const v = d[s.k][i]; if (v <= 0.001) continue;
-          const h = (v / max) * f.ih;
-          y -= h;
-          el("rect", { x: f.m.l + i * bw + 1, y: y + 1, width: Math.max(bw - 2, 1), height: Math.max(h - 1, 0.5), fill: s.color, rx: 1.5 }, f.svg);
-        }
-      }
-      crosshair(f, n, (i) => (n > 24 ? (i < 24 ? "Sunday " : "Monday ") : "") + String(i % 24).padStart(2, "0") + ":00 · €" + fmt(d.price[i], 3) + "/kWh",
-        (i) => [...series, { k: "battery_out", label: "Battery → buildings", color: css("--s3") }].map((s) => ({ value: fmt(d[s.k][i], 1) + " kWh", label: s.label, color: s.color })));
-      legend($("day-legend"), [...series, { label: "Battery → buildings", color: css("--s3") }]);
-      const g = frame($("levelchart"), 720, 110, { l: 44, r: 10, t: 22, b: 22 });
-      const lmax = niceMax(Math.max(B.shown_kwh, ...d.level));
-      yAxis(g, lmax, 2, (v) => fmt(v), "Battery level, kWh");
-      el("path", { d: linePath(d.level, g, lmax, n), fill: "none", stroke: css("--s7"), "stroke-width": 2 }, g.svg);
-      crosshair(g, n, (i) => String(i % 24).padStart(2, "0") + ":00", (i) => [{ value: fmt(d.level[i], 1) + " kWh", label: "in the battery", color: css("--s7") }]);
-    }
-    drawDay();
-  }
-
   function money(D) {
     const M = D.money;
     const sel = $("pyear");
@@ -1078,9 +1153,10 @@
     sel.value = years[0];
     const slider = $("discount");
     slider.value = Math.round(M.default_discount * 100);
-    const scen = D.battery.chosen_with_guests > 0 ? "with_battery" : "without_battery";
-    const capex = M.capex[scen === "with_battery" ? "direct_with_battery" : "direct_no_battery"];
-    const om = M.om[scen === "with_battery" ? "direct_with_battery" : "direct_no_battery"];
+    // 12 Dec 2026: no battery options on this page (task 16)
+    const scen = "without_battery";
+    const capex = M.capex.direct_no_battery;
+    const om = M.om.direct_no_battery;
     function draw() {
       const d = slider.value / 100;
       $("discount-out").textContent = slider.value + "%";
@@ -1103,7 +1179,7 @@
         el("span", { class: "value", text: value }, s);
         s.appendChild(chip({ kind, src }));
       }
-      $("money-note").textContent = `Host savings €${fmt(b.host_saving)}, sales to guests €${fmt((1 - d) * b.guests_value)}, export €${fmt(b.export)}. Grid prices are the real hourly PVPC of the chosen year; export earns the wholesale price (assumption). ${scen === "with_battery" ? "Includes the battery." : "No battery, as the agent chose."}`;
+      $("money-note").textContent = `Host savings €${fmt(b.host_saving)}, sales to guests €${fmt((1 - d) * b.guests_value)}, export €${fmt(b.export)}. Grid prices are the real hourly PVPC of the chosen year; export earns the wholesale price (assumption).`;
     }
     slider.addEventListener("input", draw);
     sel.addEventListener("change", draw);
@@ -1121,7 +1197,7 @@
     const hr = el("tr", {}, el("thead", {}, t));
     for (const h of ["Building", "Our tool: kWh from roof", "Our tool: saves €/yr", "CEP9: share", "CEP9: kWh used", "CEP9: saves €/yr"]) el("th", { text: h, class: h === "Building" ? "" : "n" }, hr);
     const tb = el("tbody", {}, t);
-    const label = (id) => (D.buildings.find((b) => b.id === id) || { label: id }).label;
+    const label = (id) => (id === "host" ? PROJECT.cep9 + " (host)" : (MEMBER[id] || {}).name || (D.buildings.find((b) => b.id === id) || { label: id }).label);
     for (const [id, r] of Object.entries(A.per_building)) {
       const o = ours[id] || {};
       const tr = el("tr", {}, tb);
@@ -1172,18 +1248,20 @@
       $("roi-sens-card").hidden = true;
       return;
     }
-    const NAMES = { A: "A · sell to the grid", B: "B · neighbours", C: "C · battery", "B+C": "B+C · neighbours + battery", REF: "CEP9 real terms" };
-    const COLOR = { A: "--ink-3", B: "--s1", C: "--s2", "B+C": "--s3", REF: "--s7" };
+    // 12 Dec 2026: options A and B only; the battery options C and B+C are left out (task 16)
+    const NAMES = { A: "A · sell to the grid", B: "B · share with neighbours", REF: "CEP9 real terms" };
+    const COLOR = { A: "--ink-3", B: "--s1", REF: "--s7" };
+    const noBattery = (t) => String(t || "").replace(/\s*A battery pays only below[^.]*\./g, "");
     const LABEL = {
       panel_capex_eur_per_kwp: "Panel price, €/kWp", panel_degradation_per_yr: "Panel ageing a year", grid_compensation_eur_per_kwh: "Grid compensation, €/kWh",
       trench_and_repave_eur_per_m: "Trench and repaving, €/m", legal_manager_eur_per_member_yr: "Manager fee, € per member a year",
-      battery_installed_eur_per_kwh: "Battery price, €/kWh installed", discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
+discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
     };
     const runLabel = (k) => {
       const r = R[k];
-      if (r.connection === "wired") return "Wired: a cable to each building";
+      if (r.connection === "wired") return ROUTE.wired;
       const fee = r.costs.legal_manager_eur_per_member_yr.value;
-      return `Legal route, manager fee €${fmt(fee)} per member a year` + (fee === 0 ? " (CEP9's real case)" : "");
+      return `${ROUTE[k] || ROUTE.legal}, manager fee €${fmt(fee)} per member a year` + (fee === 0 && k !== "legal_hourly" ? " (CEP9's real case)" : k === "legal_hourly" ? " (what if)" : "");
     };
     const sel = $("roi-run");
     for (const k of keys) el("option", { value: k, text: runLabel(k) }, sel);
@@ -1206,13 +1284,13 @@
       const run = R[sel.value];
       const r = rate.value / 100;
       $("roi-rate-out").textContent = fmt(rate.value, 1) + "%";
-      const opts = Object.entries(run.options);
+      const opts = Object.entries(run.options).filter(([k]) => NAMES[k]);
       const S = Object.fromEntries(opts.map(([k, o]) => [k, series(o, r)]));
       const choices = opts.filter(([k, o]) => !o.reference);
       const best = choices.reduce((a, b) => (S[b[0]].npv > S[a[0]].npv ? b : a))[0];
       const atBase = Math.abs(r - baseRate) < 1e-9;
-      $("roi-sentence").textContent = atBase ? run.recommendation
-        : `At ${fmt(rate.value, 1)}% a year the best option is ${NAMES[best]} (NPV ${money(S[best].npv)}). At the pipeline's ${fmt(baseRate * 100)}%: ${run.recommendation}`;
+      $("roi-sentence").textContent = atBase ? noBattery(run.recommendation)
+        : `At ${fmt(rate.value, 1)}% a year the best option is ${NAMES[best]} (NPV ${money(S[best].npv)}). At the pipeline's ${fmt(baseRate * 100)}%: ${noBattery(run.recommendation)}`;
 
       // chart: one line per option, year 0..N, zero line, discounted-payback circles
       const n = S.A.cum.length - 1;
@@ -1246,7 +1324,7 @@
       hit.addEventListener("pointerleave", () => { hideTip(); hair.setAttribute("opacity", 0); });
       legend($("roi-legend"), opts.map(([k, o]) => ({ color: css(COLOR[k]), line: true,
         label: `${NAMES[k]}${o.battery_kwh ? " " + fmt(o.battery_kwh) + " kWh" : ""}: NPV ${money(S[k].npv)}${S[k].pb != null ? ", pays back in year " + S[k].pb : ", never pays back"}` })));
-      $("roi-chart-note").textContent = `Each line starts below zero at the cost on day one and climbs as the yearly money comes in, discounted at ${fmt(rate.value, 1)}% a year. Where a line crosses zero the option has paid back (circle). The end of each line, year ${n}, is its NPV. Dips are replacements: the inverter in year 13, a battery every few years. Thick line: the best option at this rate. Dashed: CEP9's real terms, for comparison only.`;
+      $("roi-chart-note").textContent = `Each line starts below zero at the cost on day one and climbs as the yearly money comes in, discounted at ${fmt(rate.value, 1)}% a year. Where a line crosses zero the option has paid back (circle). The end of each line, year ${n}, is its NPV. Dips are replacements: the inverter in year 13. Thick line: the best option at this rate. Dashed: CEP9's real terms, for comparison only.`;
 
       // table
       const t = $("roi-table");
@@ -1266,7 +1344,6 @@
       const cp = (run.options.B || {}).connection_parts || {};
       $("roi-breakeven").textContent = `*ROI over 25 years is not discounted; NPV and the discounted payback are. ` +
         `Lost to the cap: up to 100 kW, exports earn €${fmt(run.costs.grid_compensation_eur_per_kwh.value, 2)} per kWh, but never more in a month than the host's own grid bill; the rest is lost. ` +
-        (be.battery_eur_per_kwh == null ? "A battery doesn't pay even if free. " : `A battery pays only below €${fmt(be.battery_eur_per_kwh)} per kWh installed (today €${fmt(run.costs.battery_installed_eur_per_kwh.value)}). `) +
         (be.max_cable_m == null ? "" : be.max_cable_m <= 0 ? "Wires never beat selling to the grid. " : `Wires pay only with less than ${fmt(be.max_cable_m)} m of cable in total`) +
         (run.connection === "wired" ? ` (this run assumes ${fmt(run.cable_m)} m: ${run.cable_m_source}; ${fmt(cp.guest_buildings)} connection kits, one per building).` : ".") +
         (run.connection === "legal" && cp.members ? ` Legal route: a net meter (€${fmt(cp.net_meter_eur)}) and a manager fee for ${fmt(cp.members)} members (each home is a member): €${fmt(cp.manager_eur_per_year)} a year.` : "");
@@ -1277,14 +1354,15 @@
       const sh = el("tr", {}, el("thead", {}, st));
       for (const h of ["Cost", "Low → high", `Lead of ${run.recommended} at low`, "at high", "Best at low / high"]) el("th", { text: h, class: h === "Cost" ? "" : "n" }, sh);
       const sb = el("tbody", {}, st);
-      for (const s of run.sensitivity) {
+      const sens = run.sensitivity.filter((x) => x.key !== "battery_installed_eur_per_kwh");
+      for (const s of sens) {
         const tr = el("tr", { class: s.flips ? "pick" : "" }, sb);
         el("td", { text: (LABEL[s.key] || s.key) + (s.flips ? " · changes the answer" : "") }, tr);
         const unit = (run.costs[s.key] || {}).unit;
         const fv = (v) => (unit === "fraction" ? fmt(v * 100, 1) + "%" : "€" + fmt(v, Math.abs(v) < 1 ? 2 : 0));
         for (const v of [`${fv(s.low)} → ${fv(s.high)}`, money(s.margin_low), money(s.margin_high), `${s.recommended_low} / ${s.recommended_high}`]) el("td", { class: "n", text: v }, tr);
       }
-      drawSensitivityChart(run.sensitivity, key => LABEL[key] || key, money);
+      drawSensitivityChart(sens, key => LABEL[key] || key, money);
       $("roi-warnings").textContent = "Notes: " + run.warnings.join(" ");
     }
     sel.addEventListener("change", draw);
@@ -1292,37 +1370,149 @@
     draw();
   }
 
+  // ---- Sources (12 Dec 2026) ----------------------------------------------------------------------------------
+  // The rows still come from Project Notes/references/SOURCES.md (site_data.json sources, via step 09); this page only
+  // regroups them: 12 key sources on top, then one closed drop-down per topic. Each source: its name as the link, the
+  // organisation and date in grey (else the link's site and "n.d."), one short sentence of what it backs up, the rest
+  // under "More about this source".
+  const KEY_SOURCES = [
+    { name: "CEP9 Poblenou energy community presentation", org: "CEP9 / elpoblenou.cat", date: "Oct 2024", url: "https://elpoblenou.cat/wp-content/uploads/2024/10/presentacio-CEP9_v2.pptx.pdf",
+      backs: "The real plant: 108 panels, 58.32 kWp, about 73,750 kWh a year, and its members.", match: /^CEP9 Poblenou energy community presentation/ },
+    { name: "CEP9, email from César Ochoa (chair of CEP9)", org: "CEP9", date: "27 Nov 2026 · private, not published", url: null,
+      backs: "CEP9's fixed split (30/13/13/14/30) and where the panel blocks are.", match: /^\[CEP9, 27 Nov 2026\]/ },
+    { name: "RD 244/2019 shared self-consumption, consolidated text", org: "BOE", date: "consolidated text", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2019-5089",
+      backs: "The legal route: collective self-consumption with agreed shares.", match: /^RD 244\/2019, consolidated text/ },
+    { name: "Orden TED/1247/2021 (hourly coefficients)", org: "BOE", date: "16 Nov 2021", url: "https://www.boe.es/boe/dias/2021/11/16/pdfs/BOE-A-2021-18706.pdf",
+      backs: "Shares that change hour by hour are allowed.", match: /^Hourly coefficients are legal/, keepRow: true },
+    { name: "Guía profesional de tramitación del autoconsumo colectivo v2.1", org: "IDAE", date: "Jul 2024", url: null,
+      backs: "Collective self-consumption needs a net generation meter.", match: /^\[IDAE Guía Autoconsumo Colectivo\]/ },
+    { name: "PVGIS non-interactive API", org: "European Commission, Joint Research Centre", date: "n.d.", url: "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+      backs: "Hour-by-hour solar for a typical year.", match: /^PVGIS non-interactive API/ },
+    { name: "ICGC Territorial LiDAR, 3rd coverage 2021-2023", org: "Institut Cartogràfic i Geològic de Catalunya", date: "2021-2023", url: null,
+      backs: "Roof shape, obstacles and shade from nearby buildings.", match: null },
+    { name: "Catastro INSPIRE Buildings WFS", org: "Dirección General del Catastro", date: "n.d.", url: "https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx",
+      backs: "Building outlines, building parts and floors.", match: /^Catastro Consulta_DNPRC/ },
+    { name: "Consums Energètics Edificis 2008-2018", org: "Ajuntament de Barcelona", date: "Feb 2020", url: null,
+      backs: "2018 electricity use by type of municipal building (the members' yearly use).", match: /^\[Consums Energètics Edificis 2008-2018\]/ },
+    { name: "EMAS VOPI4 Declaración ambiental 2024, p. 75", org: "Generalitat de Catalunya", date: "2024", url: "https://www.gencat.cat/mediamb/declaracions_ambientals/ES-CAT-000320.pdf",
+      backs: "Office electricity per m² (79 / 97 / 115 kWh/m², low / base / high).", match: /^\[EMAS VOPI4 offices\]/ },
+    { name: "GoiEner smart meter data", org: "Scientific Data", date: "2024", url: "https://www.nature.com/articles/s41597-023-02846-0",
+      backs: "Hourly demand shapes by building type.", match: /^GoiEner smart meters data, Scientific Data/ },
+    { name: "REE REData API (PVPC prices 2023-2025)", org: "Red Eléctrica", date: "2023-2025 data", url: "https://www.ree.es/es/apidatos",
+      backs: "Hourly regulated (PVPC) prices for 2023, 2024 and 2025.", match: /^\[REE\]/ },
+  ];
+  // not behind any number on the site (12 Dec 2026); kept in SOURCES.md
+  const DROP_SOURCES = [/^\[Forbes España\]/, /^Merca2/, /^\[Modo Energy\]/, /^OMIEData/, /^Hugging Face: hsilvosa/, /^Acciona: SelvaMar/,
+    /^Aretian/, /^Madrid open data/, /^\(Legacy placement\)/, /^CEP9 plant size: our 85-panel/];
+  const SOURCE_GROUPS = [
+    ["laws", "Energy sharing laws and rules"], ["prices", "Electricity prices and tariffs"], ["demand", "Building demand and demand scenarios"],
+    ["roofs", "Roofs, buildings and solar"], ["costs", "Costs and investment"], ["battery", "Battery options (kept for reference)"],
+    ["context", "CEP9 and Barcelona context"], ["assumptions", "Our assumptions"]];
+  function sourceGroup(title, name) {
+    if (/^Electricity prices|^Prices we computed/.test(title)) return "prices";
+    if (/^Batteries/.test(title)) return "battery";
+    if (/^Law/.test(title)) return "laws";
+    if (/^Demand datasets/.test(title)) return "demand";
+    if (/^Assumptions/.test(title)) return /^(Legal route|Hourly coefficients are legal|No member cap on the legal route|No B\+C)/.test(name) ? "laws" : "assumptions";
+    if (/^Costs/.test(title)) return /compensación\]/.test(name) ? "laws" : "costs";
+    if (/^Surplus/.test(title)) return /^\[Breno photo check/.test(name) ? "roofs" : /^Madrigal/.test(name) ? "laws" : "context";
+    if (/^Datasets we could use/.test(title)) return /heritage/i.test(name) ? "roofs" : /^Reonic/.test(name) ? "battery" : /^(APPA|NREL)/.test(name) ? "costs" : "demand";
+    if (/^Test sites/.test(title)) return /^(Open Data BCN: electricity|Building Data Genome)/.test(name) ? "demand" : "context";
+    if (/^Schools and sports/.test(title)) return /^(\[ICAEN|Pools)/.test(name) ? "demand" : "roofs";
+    return "context";
+  }
+  const MONTH_RE = /\b(?:\d{1,2} )?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (?:19|20)\d{2}\b|\b(?:19|20)\d{2}(?:-(?:19|20)\d{2})?\b/;
+  const noUrls = (t) => t.replace(/https?:\/\/\S+/g, "").replace(/\s{2,}/g, " ").trim();
+  const siteOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+  function firstSentence(t) {
+    const m = /^(.{20,}?[.;])\s+(?=[A-Z(])/.exec(t);
+    return m ? [m[1], t.slice(m[0].length)] : [t, ""];
+  }
+  function parseSource(title, header, row) {
+    const box = document.createElement("div");
+    box.innerHTML = row[0];
+    const link = box.querySelector("a[href]");
+    const full = box.textContent.trim();
+    // a link whose text is only an identifier (doi:..., a URL): the name is the rest of the cell (authors and title)
+    const idLink = link && /^(doi:|https?:)/i.test(link.textContent.trim());
+    let name = noUrls((link && !idLink ? link.textContent : full.replace(idLink ? link.textContent : "", "")).replace(/^\[[^\]]+\]\s*/, "").replace(/\*/g, "")).replace(/[\s.,]+$/, "");
+    const three = header.length >= 3;
+    const assumption = /^Assumption/.test(header[0]);
+    const cell = (i) => { const d = document.createElement("div"); d.innerHTML = row[i] || ""; return d; };
+    const body = cell(1);
+    for (const a of body.querySelectorAll("a[href]")) if (/^https?:/.test(a.textContent.trim())) a.textContent = siteOf(a.href) || "link";
+    const [backs, rest] = firstSentence(noUrls(body.textContent.trim()));
+    let meta;
+    if (assumption) meta = "ASSUMPTION · " + noUrls(cell(2).textContent.trim());
+    else if (three) meta = "computed by us · " + noUrls(cell(2).textContent.trim());
+    else {
+      const org = idLink ? name.split("(")[0].trim().replace(/,$/, "") : /^[^:]{3,60}:/.test(name) ? name.split(":")[0]
+        : siteOf(link && link.href) || (/^(Breno|Our own|Same five)/.test(name) ? "Rooftops (Re)Powered team" : "no link");
+      meta = `${org} · ${(MONTH_RE.exec(full) || ["n.d."])[0]}`;
+    }
+    return { name, url: link ? link.href : null, meta, backs, rest: rest ? body.innerHTML : "", assumption, raw: full };
+  }
+  function sourceItem(parent, x) {
+    const it = el("div", { class: "src" + (x.assumption ? " src-assumption" : "") }, parent);
+    const head = el("div", { class: "src-name" }, it);
+    if (x.assumption) el("span", { class: "chip", "data-kind": "assumption", text: "assumption" }, head);
+    if (x.url) el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: x.name }, head);
+    else el("b", { text: x.name }, head);
+    el("small", { class: "src-meta", text: x.meta }, it);
+    el("p", { class: "src-backs", text: x.backs }, it);
+    if (x.rest || x.more) {
+      const d = el("details", { class: "model-details" }, it);
+      el("summary", { text: "More about this source" }, d);
+      const m = el("div", { class: "small" }, d);
+      m.innerHTML = x.rest || x.more;     // from our own SOURCES.md, escaped by the export
+    }
+  }
   function sources(D) {
     const host = $("sources-body");
-    for (const s of D.sources) {
-      const sec = el("section", {}, host);
-      el("h3", { text: s.title.replace(/`/g, "") }, sec);
-      for (const p of s.intro) { const e = el("p", { class: "note" }, sec); e.innerHTML = p; }   // from our own SOURCES.md, escaped by the export
-      if (s.rows.length) {
-        const wrap = el("div", { class: "table-wrap" }, sec);
-        const t = el("table", {}, wrap);
-        const hr = el("tr", {}, el("thead", {}, t));
-        for (const h of s.header) el("th", { text: h.replace(/\*\*/g, "") }, hr);
-        const tb = el("tbody", {}, t);
-        for (const r of s.rows) { const tr = el("tr", {}, tb); for (const c of r) { const td = el("td", {}, tr); td.innerHTML = c; } }
-      }
+    host.replaceChildren();
+    const rows = [];
+    for (const s of D.sources) for (const r of s.rows) rows.push(parseSource(s.title.replace(/`/g, ""), s.header, r));
+    const used = new Set();
+    el("h3", { text: "Key sources" }, host);
+    const top = el("div", { class: "src-list src-key" }, host);
+    for (const k of KEY_SOURCES) {
+      const hit = k.match ? rows.find((r) => k.match.test(r.raw)) : null;
+      if (hit && !k.keepRow) used.add(hit);
+      sourceItem(top, { name: k.name, url: k.url || (hit && hit.url), meta: `${k.org} · ${k.date}`, backs: k.backs,
+        more: hit ? `<p>${hit.backs}</p>${hit.rest || ""}` : "" });
+    }
+    const groups = Object.fromEntries(SOURCE_GROUPS.map(([g]) => [g, []]));
+    let i = 0;
+    for (const s of D.sources) for (const r of s.rows) {
+      const x = rows[i++];
+      if (used.has(x) || DROP_SOURCES.some((re) => re.test(x.raw))) continue;
+      groups[sourceGroup(s.title, x.raw)].push(x);
+    }
+    for (const [g, label] of SOURCE_GROUPS) {
+      if (!groups[g].length) continue;
+      const d = el("details", { class: "src-group" }, host);
+      el("summary", { text: `${label} (${groups[g].length})` }, d);
+      const list = el("div", { class: "src-list" }, d);
+      for (const x of groups[g]) sourceItem(list, x);
     }
   }
 
-  // highlight the step in view
+  // highlight the step in view. 12 Dec 2026: a section with data-rail="<id>" lights its parent menu item (Sharing
+  // options = #neighbours + #synthetic-replay; Investment = #prices + #money + #roi)
   function trackSteps() {
     const links = [...document.querySelectorAll("#steps a")];
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting) {
-        for (const a of links) a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id);
+        const key = e.target.dataset.rail || e.target.id;
+        for (const a of links) a.classList.toggle("on", a.getAttribute("href") === "#" + key);
       }
     }, { rootMargin: "-40% 0px -55% 0px" });
     document.querySelectorAll("main section[id]").forEach((s) => io.observe(s));
   }
 
   function start(D) {
-    const sectionIds = {property:"search",siteMap:"s1-map-card",roof:"layoutpick",surplus:"heatmap",hourlyComparison:"production-demand-chart",neighbours:"profiles",match:"match-card",prices:"pricechart",demandBenchmark:"demand-shape-benchmark",battery:"sizing",money:"money-stats",agreed:"agreed-chart",roi:"roi-chart",sources:"sources-body"};
-    for (const fn of [overview, property, siteMap, roof, surplus, hourlyComparison, neighbours, match, prices, demandBenchmark, battery, money, agreed, roi, sources]) {
+    const sectionIds = {property:"search",siteMap:"s1-map-card",roof:"layoutpick",surplus:"heatmap",hourlyComparison:"production-demand-chart",neighbours:"profiles",match:"match-card",prices:"pricechart",demandBenchmark:"demand-shape-benchmark",money:"money-stats",agreed:"agreed-chart",roi:"roi-chart",sources:"sources-body"};
+    for (const fn of [overview, property, siteMap, roof, surplus, hourlyComparison, neighbours, match, prices, demandBenchmark, money, agreed, roi, sources]) {
       try { fn(D); } catch (err) {
         console.error(fn.name, err);
         const target = $(sectionIds[fn.name]);
@@ -1334,6 +1524,9 @@
       }
     }
     trackSteps();
+    // the charts above change the page's height: go to the asked-for section again once they are drawn
+    const asked = location.hash && document.getElementById(location.hash.slice(1));
+    if (asked) requestAnimationFrame(() => asked.scrollIntoView());
   }
 
   if (window.SITE_DATA) start(window.SITE_DATA);

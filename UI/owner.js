@@ -515,7 +515,7 @@
 
   // ---------- tabs (keyboard as in web2) ----------
   const tabs = [...document.querySelectorAll('[data-view]')];
-  // Research tab (8 Dec 2026): the whole project research (research.html, steps 00-07 with its EXPLORE menu) in place of
+  // Research tab (8 Dec 2026): the whole project research (research.html, steps 0-7 with its EXPLORE menu) in place of
   // the map, the same page as the separate view (embedded, loaded the first time the tab opens); phone: in the tab
   const PHONE_RESEARCH = window.matchMedia('(max-width: 900px)');
   function researchPanel() {
@@ -533,6 +533,20 @@
     if (open && !$('research-frame').getAttribute('src')) $('research-frame').setAttribute('src', 'research.html?embed=1');
     if (open !== was) requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))));
   }
+  // 12 Dec 2026: one way into the research. A link to research.html#<anchor> opens the Research tab and scrolls the
+  // embedded page to that anchor (a message to the frame once it is loaded, else the anchor in its first address).
+  function openResearchAt(anchor) {
+    const frame = $('research-frame');
+    if (frame && anchor && !frame.getAttribute('src')) frame.setAttribute('src', 'research.html?embed=1#' + anchor);
+    showView('research');
+    if (frame && anchor && frame.contentWindow) frame.contentWindow.postMessage({researchAnchor: anchor}, location.origin);
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href^="research.html"]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    openResearchAt(a.dataset.research || (a.getAttribute('href').split('#')[1] || ''));
+  });
   function showView(name, focus = false) {
     document.body.dataset.mapView = name;
     tabs.forEach(tab => {
@@ -911,7 +925,7 @@
     const L = o && (state.roof === 'empty' && o.layouts_empty ? o.layouts_empty : o.layouts);
     return L ? L[layoutKey()] : null;
   }
-  // the real plant's months (CEP9): the same values the research view draws, its "actual" layout in site_data.json
+  // the real plant's months (CEP9): the same values the Research tab draws, its "actual" layout in site_data.json
   const realMonths = () => {
     const a = current && current.owner && current.owner.real && siteData && siteData.roof && (siteData.roof.variants || []).find(x => x.actual);
     return a && Array.isArray(a.monthly_kwh) && a.monthly_kwh.length === 12 ? a.monthly_kwh : null;
@@ -2797,7 +2811,10 @@
     if (wanted) select(wanted).then(() => {
       if (params.get('scenario')) setScenario(params.get('scenario'));
       if (['roof', 'spare', 'sharing', 'investment', 'research'].includes(params.get('tab'))) showView(params.get('tab'));
+      if (params.get('tab') === 'research' && params.get('at')) openResearchAt(params.get('at'));
     });
+    // ?tab=research&at=sources (ai-models.html and old research links): the Research tab needs no building
+    else if (params.get('tab') === 'research') { try { openResearchAt(params.get('at') || ''); } catch (err) { console.warn(err); } }
   }).catch(() => {
     $('building-list').textContent = 'The list of studied buildings could not be loaded. Open the page through a web server (see README).';
   });
