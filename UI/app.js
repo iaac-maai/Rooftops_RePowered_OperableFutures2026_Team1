@@ -126,16 +126,29 @@
     const wbox = $("warnings");
     // 12 Dec 2026: chip "Limitation" (a known limit of the data) or "Check" (the team must confirm something); the
     // boxes come from Pipeline/examples/cep9_site_text.json via step 09. review: true marks a box still to confirm.
+    // the boxes still to review sit together in one drop-down, so the limitations stay readable above them
+    const toReview = (D.warnings || []).filter((w) => w.review);
+    let reviewBox = null;
+    if (toReview.length) {
+      reviewBox = el("details", { class: "review-list" });
+      el("summary", { text: `${toReview.length} CHECK boxes for the team to review (added ${toReview[0].date || ""})`.replace(" ()", "") }, reviewBox);
+    }
     for (const w of D.warnings || []) {
       const kind = (w.chip || "Check").toLowerCase();
-      const b = el("div", { class: "banner banner-" + kind, "data-review": w.review ? "true" : "false" }, wbox);
+      const b = el("div", { class: "banner banner-" + kind, "data-review": w.review ? "true" : "false" }, w.review ? reviewBox : wbox);
       el("b", { text: w.chip || "Check" }, b);
       const t = el("span", {}, b);
       t.appendChild(document.createTextNode(w.text + " "));
       // a "next" that already starts with its own label ("Limitation: ...") is shown as it is
+      if (w.where) {
+        const d = el("details", { class: "banner-where" }, t);
+        el("summary", { text: "Where each value comes from" }, d);
+        el("p", { text: w.where }, d);
+      }
       if (w.next) el("em", { class: "next", text: /^[A-Z][a-z]+:/.test(w.next) ? w.next : "Next: " + w.next }, t);
       if (w.review && w.date) el("small", { class: "banner-date", text: "Added for review " + w.date }, t);
     }
+    if (reviewBox) wbox.appendChild(reviewBox);
     const stats = [
       ["Solar generated each year", F.solar_kwh, fmt(F.solar_kwh.v), "kWh"],
       ["Used by the host alone", F.host_self_share, pct(F.host_self_share.v), ""],
