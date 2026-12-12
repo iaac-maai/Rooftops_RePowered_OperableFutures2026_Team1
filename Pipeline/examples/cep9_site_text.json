@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "The A160 (Almogàvers 160) demand test uses a 200.88 kWp plant (233,865 kWh a year); the A160 owner tabs use 196.56 kWp (223,113 kWh a year).",
-      "where": "UI/data/research_experiment.json capacity_kwp; SOURCES.md assumption row \"A160 plant size 200.88 kWp, 233,865 kWh\"; UI/data/a160_case.json layout 540_neat.",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "The Research page no longer shows battery options (task 16, \"so it matches the Investment tab\"), but the owner Investment tab still shows option C (battery).",
       "where": "UI/owner.js NAMES / LC_OPTIONS and UI/index.html \"C · battery\"; some roi sensitivity rows may still name C (site_data.json roi.*.sensitivity recommended_low/high).",
       "next": "Next: team to confirm which is right.",
