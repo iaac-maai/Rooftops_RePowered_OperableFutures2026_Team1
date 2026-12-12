@@ -265,13 +265,15 @@
         </div>
         <div class="card" id="match-card" hidden>
           <div class="card-head">
-            <h3>Best group of buildings (step 07, one optimiser)</h3>
-            <div class="seg" role="group" aria-label="Sharing mode" id="matchmode"></div>
+            <div><span class="eyebrow">4 - Sharing options · Institut Quatre Cantons (CEP9)</span><h3>Which neighbours should share? Institut Quatre Cantons (CEP9)</h3></div>
+            <div class="seg" role="group" aria-label="How the solar is shared" id="matchmode"></div>
           </div>
-          <p class="note">Compare how much solar nearby buildings could use. Switch sharing rules to see how the group changes.</p>
+          <p class="note">How much of the roof's solar each group of nearby buildings would use. Switch the route to see how the best group changes.</p>
           <details class="model-details"><summary>How are groups selected?</summary><p class="note" id="match-what"></p></details>
           <div class="stats" id="match-stats"></div>
-          <div class="comparison-plot" id="match-comparison" role="group" aria-label="Share of roof solar used by the host alone and candidate sharing groups"></div>
+          <div class="comparison-plot" id="match-comparison" role="group" aria-label="Solar used by the host, shared nearby and still to the grid, for the host alone and the best groups"></div>
+          <div class="legend" id="match-legend"></div>
+          <details class="model-details"><summary>What each building adds</summary><div class="table-wrap"><table id="match-adds"></table></div></details>
           <details class="model-details"><summary>View exact group comparison values</summary><div class="table-wrap"><table id="match-table"></table></div></details>
           <p class="small" id="match-note"></p>
         </div>
