@@ -1075,7 +1075,7 @@
     legend($("price-legend"), years.map((y) => ({ label: y + " average", color: cols[y], line: true })));
     const t = P.typical;
     const lo = t.indexOf(Math.min(...t)), hi = t.indexOf(Math.max(...t));
-    $("prices-lede").textContent = `On an average day the regulated price is lowest around ${String(lo).padStart(2, "0")}:00 (€${fmt(t[lo], 3)}/kWh) and highest around ${String(hi).padStart(2, "0")}:00 (€${fmt(t[hi], 3)}/kWh). In 2025 the evening was dearer than midday on ${F.evening_days.v} of 365 days.`;
+    $("prices-lede").textContent = `On an average day the regulated price is lowest around ${String(lo).padStart(2, "0")}:00 (€${fmt(t[lo], 3)}/kWh) and highest around ${String(hi).padStart(2, "0")}:00 (€${fmt(t[hi], 3)}/kWh). In 2025 the evening was dearer than midday on ${F.evening_days.v} of 365 days. That gap is what a battery can earn from.`;
     const horizons = Object.entries(D.prices.model.horizons);
     const series = [
       {key:"model",label:"Gradient boosting",color:css("--s1")},
@@ -1158,10 +1158,10 @@
     sel.value = years[0];
     const slider = $("discount");
     slider.value = Math.round(M.default_discount * 100);
-    // 12 Dec 2026: no battery options on this page (task 16)
-    const scen = "without_battery";
-    const capex = M.capex.direct_no_battery;
-    const om = M.om.direct_no_battery;
+    // 12 Dec 2026 (Breno): option C (battery) stays on this page, as on the Investment tab
+    const scen = D.battery.chosen_with_guests > 0 ? "with_battery" : "without_battery";
+    const capex = M.capex[scen === "with_battery" ? "direct_with_battery" : "direct_no_battery"];
+    const om = M.om[scen === "with_battery" ? "direct_with_battery" : "direct_no_battery"];
     function draw() {
       const d = slider.value / 100;
       $("discount-out").textContent = slider.value + "%";
@@ -1184,7 +1184,7 @@
         el("span", { class: "value", text: value }, s);
         s.appendChild(chip({ kind, src }));
       }
-      $("money-note").textContent = `Host savings €${fmt(b.host_saving)}, sales to guests €${fmt((1 - d) * b.guests_value)}, export €${fmt(b.export)}. Grid prices are the real hourly PVPC of the chosen year; export earns the wholesale price (assumption).`;
+      $("money-note").textContent = `Host savings €${fmt(b.host_saving)}, sales to guests €${fmt((1 - d) * b.guests_value)}, export €${fmt(b.export)}. Grid prices are the real hourly PVPC of the chosen year; export earns the wholesale price (assumption). ${scen === "with_battery" ? "Includes the battery." : "No battery, as the agent chose."}`;
     }
     slider.addEventListener("input", draw);
     sel.addEventListener("change", draw);
@@ -1253,14 +1253,13 @@
       $("roi-sens-card").hidden = true;
       return;
     }
-    // 12 Dec 2026: options A and B only; the battery options C and B+C are left out (task 16)
-    const NAMES = { A: "A · sell to the grid", B: "B · share with neighbours", REF: "CEP9 real terms" };
-    const COLOR = { A: "--ink-3", B: "--s1", REF: "--s7" };
-    const noBattery = (t) => String(t || "").replace(/\s*A battery pays only below[^.]*\./g, "");
+    // 12 Dec 2026 (Breno): every option of the Investment tab, with its names (owner.js NAMES)
+    const NAMES = { A: "A · Sell the surplus to the grid", B: "B · Share with neighbours", C: "C · Add a battery", "B+C": "B+C · Neighbours and a battery", REF: "CEP9 real terms" };
+    const COLOR = { A: "--ink-3", B: "--s1", C: "--s2", "B+C": "--s3", REF: "--s7" };
     const LABEL = {
       panel_capex_eur_per_kwp: "Panel price, €/kWp", panel_degradation_per_yr: "Panel ageing a year", grid_compensation_eur_per_kwh: "Grid compensation, €/kWh",
       trench_and_repave_eur_per_m: "Trench and repaving, €/m", legal_manager_eur_per_member_yr: "Manager fee, € per member a year",
-discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
+      battery_installed_eur_per_kwh: "Battery price, €/kWh installed", discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
     };
     const runLabel = (k) => {
       const r = R[k];
@@ -1294,8 +1293,8 @@ discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
       const choices = opts.filter(([k, o]) => !o.reference);
       const best = choices.reduce((a, b) => (S[b[0]].npv > S[a[0]].npv ? b : a))[0];
       const atBase = Math.abs(r - baseRate) < 1e-9;
-      $("roi-sentence").textContent = atBase ? noBattery(run.recommendation)
-        : `At ${fmt(rate.value, 1)}% a year the best option is ${NAMES[best]} (NPV ${money(S[best].npv)}). At the pipeline's ${fmt(baseRate * 100)}%: ${noBattery(run.recommendation)}`;
+      $("roi-sentence").textContent = atBase ? run.recommendation
+        : `At ${fmt(rate.value, 1)}% a year the best option is ${NAMES[best]} (NPV ${money(S[best].npv)}). At the pipeline's ${fmt(baseRate * 100)}%: ${run.recommendation}`;
 
       // chart: one line per option, year 0..N, zero line, discounted-payback circles
       const n = S.A.cum.length - 1;
@@ -1329,7 +1328,7 @@ discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
       hit.addEventListener("pointerleave", () => { hideTip(); hair.setAttribute("opacity", 0); });
       legend($("roi-legend"), opts.map(([k, o]) => ({ color: css(COLOR[k]), line: true,
         label: `${NAMES[k]}${o.battery_kwh ? " " + fmt(o.battery_kwh) + " kWh" : ""}: NPV ${money(S[k].npv)}${S[k].pb != null ? ", pays back in year " + S[k].pb : ", never pays back"}` })));
-      $("roi-chart-note").textContent = `Each line starts below zero at the cost on day one and climbs as the yearly money comes in, discounted at ${fmt(rate.value, 1)}% a year. Where a line crosses zero the option has paid back (circle). The end of each line, year ${n}, is its NPV. Dips are replacements: the inverter in year 13. Thick line: the best option at this rate. Dashed: CEP9's real terms, for comparison only.`;
+      $("roi-chart-note").textContent = `Each line starts below zero at the cost on day one and climbs as the yearly money comes in, discounted at ${fmt(rate.value, 1)}% a year. Where a line crosses zero the option has paid back (circle). The end of each line, year ${n}, is its NPV. Dips are replacements: the inverter in year 13, a battery every few years. Thick line: the best option at this rate. Dashed: CEP9's real terms, for comparison only.`;
 
       // table
       const t = $("roi-table");
@@ -1349,6 +1348,7 @@ discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
       const cp = (run.options.B || {}).connection_parts || {};
       $("roi-breakeven").textContent = `*ROI over 25 years is not discounted; NPV and the discounted payback are. ` +
         `Lost to the cap: up to 100 kW, exports earn €${fmt(run.costs.grid_compensation_eur_per_kwh.value, 2)} per kWh, but never more in a month than the host's own grid bill; the rest is lost. ` +
+        (be.battery_eur_per_kwh == null ? "A battery doesn't pay even if free. " : `A battery pays only below €${fmt(be.battery_eur_per_kwh)} per kWh installed (today €${fmt(run.costs.battery_installed_eur_per_kwh.value)}). `) +
         (be.max_cable_m == null ? "" : be.max_cable_m <= 0 ? "Wires never beat selling to the grid. " : `Wires pay only with less than ${fmt(be.max_cable_m)} m of cable in total`) +
         (run.connection === "wired" ? ` (this run assumes ${fmt(run.cable_m)} m: ${run.cable_m_source}; ${fmt(cp.guest_buildings)} connection kits, one per building).` : ".") +
         (run.connection === "legal" && cp.members ? ` Legal route: a net meter (€${fmt(cp.net_meter_eur)}) and a manager fee for ${fmt(cp.members)} members (each home is a member): €${fmt(cp.manager_eur_per_year)} a year.` : "");
@@ -1359,7 +1359,7 @@ discount_rate: "Discount rate", price_escalation_per_yr: "Price change a year",
       const sh = el("tr", {}, el("thead", {}, st));
       for (const h of ["Cost", "Low → high", `Lead of ${run.recommended} at low`, "at high", "Best at low / high"]) el("th", { text: h, class: h === "Cost" ? "" : "n" }, sh);
       const sb = el("tbody", {}, st);
-      const sens = run.sensitivity.filter((x) => x.key !== "battery_installed_eur_per_kwh");
+      const sens = run.sensitivity;
       for (const s of sens) {
         const tr = el("tr", { class: s.flips ? "pick" : "" }, sb);
         el("td", { text: (LABEL[s.key] || s.key) + (s.flips ? " · changes the answer" : "") }, tr);

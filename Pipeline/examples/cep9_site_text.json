@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "The Research page no longer shows battery options (task 16, \"so it matches the Investment tab\"), but the owner Investment tab still shows option C (battery).",
-      "where": "UI/owner.js NAMES / LC_OPTIONS and UI/index.html \"C · battery\"; some roi sensitivity rows may still name C (site_data.json roi.*.sensitivity recommended_low/high).",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "The source row for the old demand experiment (Models/model_02_demand/daily_demand_gradient_boosted/) was on the list to remove, but the page still cites it, so it is kept.",
       "where": "Research tab fixes prompt, task 17; UI/research.html \"earlier demand experiment\" card links its report.json; SOURCES.md \"Hotel demand\" assumption row cites it.",
       "next": "Next: team to confirm which is right.",
