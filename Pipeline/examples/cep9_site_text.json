@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "The \"Neat blocks\" option text says blocks of at least 6 m² with each panel at least 75% of the roof's best, but the rule the layouts use is a smallest block of 31 m² (the \"Layout rules we use\" table follows the code that runs).",
-      "where": "Pipeline/step03_simulate_generation/options.py OPTIONS[1] (min_area_m2 6, min_share 0.75, NEAT_MIN_AREA_M2); options.py NEAT_RULES (line 197, min_area_m2=31.0).",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "A160 (Almogàvers 160) is a worked example on the owner tabs, but its property card says the roof does not look flat and is outside the tool's scope.",
       "where": "UI/data/site_data.json step01.properties[1] flat_roof = false and its warning; UI/data/buildings.json a160 showcase = true.",
       "next": "Next: team to confirm which is right.",
