@@ -395,10 +395,10 @@
       map.fitBounds(bounds, { padding: [24, 24] });
       const rows = [["", HOST_MAP, PROJECT[c.case] + " (host)"]];
       if (c.case === "cep9") for (const f of c.map.features) { const m = MEMBER[f.properties.id]; if (m) rows.push(["", m.color, m.name + " (member)"]); }
-      else rows.push(["", NOT_PARTNER, "candidate guest in the step 1 case (not one of the Sharing tab's partners)"]);
+      else rows.push(["", NOT_PARTNER, c.group_note ? "member of the A160 research group (fixed member list, Nov 2026)" : "candidate guest in the step 1 case (not one of the Sharing tab's partners)"]);
       rows.push(["dash", "", "dashed outline: footprint traced from LiDAR (no building in Catastro)"], ["ring", "", "100 m: the tool's default reach"]);
       mapLegend($("s1-map-legend"), rows);
-      $("s1-map-note").textContent = PROJECT[c.case] + ". Click a building for its cadastral reference." +
+      $("s1-map-note").textContent = PROJECT[c.case] + ". " + (c.group_note ? c.group_note + ". " : "") + "Click a building for its cadastral reference." +
         (c.unlocated.length ? ` Not on the map (location private or unknown): ${c.unlocated.join(", ")}.` : "");
       const t = $("s1-case-table");
       t.replaceChildren();
