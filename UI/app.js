@@ -1309,12 +1309,14 @@
     }
   }
 
-  // highlight the step in view
+  // highlight the step in view. 12 Dec 2026: a section with data-rail="<id>" lights its parent menu item (Sharing
+  // options = #neighbours + #synthetic-replay; Investment = #prices + #money + #roi)
   function trackSteps() {
     const links = [...document.querySelectorAll("#steps a")];
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting) {
-        for (const a of links) a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id);
+        const key = e.target.dataset.rail || e.target.id;
+        for (const a of links) a.classList.toggle("on", a.getAttribute("href") === "#" + key);
       }
     }, { rootMargin: "-40% 0px -55% 0px" });
     document.querySelectorAll("main section[id]").forEach((s) => io.observe(s));
