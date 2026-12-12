@@ -21,6 +21,9 @@
   };
 
   async function load() {
+    // 12 Dec 2026: the building names of the other tabs (data/buildings.json)
+    const B = await fetch("data/buildings.json").then((r) => r.json()).catch(() => null);
+    for (const b of (B && B.buildings) || []) if (names[b.id]) names[b.id] = b.name;
     const rows = await Promise.all(ids.map(async (id) => {
       const [owner, model] = await Promise.all([
         fetch(`data/${id}_owner.json`).then((r) => { if (!r.ok) throw new Error(id); return r.json(); }),

@@ -1184,7 +1184,7 @@
     const hr = el("tr", {}, el("thead", {}, t));
     for (const h of ["Building", "Our tool: kWh from roof", "Our tool: saves €/yr", "CEP9: share", "CEP9: kWh used", "CEP9: saves €/yr"]) el("th", { text: h, class: h === "Building" ? "" : "n" }, hr);
     const tb = el("tbody", {}, t);
-    const label = (id) => (D.buildings.find((b) => b.id === id) || { label: id }).label;
+    const label = (id) => (id === "host" ? PROJECT.cep9 + " (host)" : (MEMBER[id] || {}).name || (D.buildings.find((b) => b.id === id) || { label: id }).label);
     for (const [id, r] of Object.entries(A.per_building)) {
       const o = ours[id] || {};
       const tr = el("tr", {}, tb);

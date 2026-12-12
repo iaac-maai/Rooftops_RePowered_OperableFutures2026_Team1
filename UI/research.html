@@ -88,6 +88,7 @@
           <p class="small"><span class="pipe-ai">AI</span> marks a step where trained models were built and tested. Every other step is a calculation with stated rules.</p>
         </div>
         <div id="warnings"></div>
+        <p class="eyebrow">Institut Quatre Cantons (CEP9): the real plant in a year</p>
         <div class="stats" id="hero-stats"></div>
         <div class="card">
           <div class="card-head"><h3>How to read the estimates</h3></div>
@@ -120,7 +121,7 @@
         </div>
         <div class="card" id="s1-map-card" hidden>
           <div class="card-head">
-            <h3>Where the buildings are</h3>
+            <div><span class="eyebrow">Institut Quatre Cantons (CEP9) or A160 (Almogàvers 160)</span><h3>Where the buildings are</h3></div>
             <div class="seg" role="group" aria-label="Test case" id="s1-casepick"></div>
           </div>
           <p class="note" id="s1-map-note"></p>
@@ -143,7 +144,7 @@
       </section>
 
       <section id="roof">
-        <span class="eyebrow">2 - Roof potential</span>
+        <span class="eyebrow">2 - Roof potential · Institut Quatre Cantons (CEP9)</span>
         <h2>How much solar could fit?</h2>
         <p class="lede" id="roof-lede"></p>
         <div class="card">
@@ -160,7 +161,7 @@
           <div class="stats" id="layout-stats"></div>
         </div>
         <div class="card" id="validation-card" hidden>
-          <div class="card-head"><h3>Validation: our layouts against the real panels</h3><span class="chip" data-kind="reported">reported · CEP9</span></div>
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Validation: our layouts against the real panels</h3></div><span class="chip" data-kind="reported">reported · CEP9</span></div>
           <p class="note" id="validation-note"></p>
           <div id="validation-chart" class="comparison-plot" role="group" aria-label="Measured and modelled panel counts by roof"></div>
           <details class="model-details"><summary>View validation measurements</summary><div class="table-wrap"><table id="validation-table"></table></div></details>
@@ -168,18 +169,18 @@
         </div>
         <div class="grid3">
           <div class="card">
-            <div class="card-head"><h3>Solar output by month</h3><span class="chip" data-kind="modelled" id="monthly-chip">modelled · step 03</span></div>
+            <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Solar output by month</h3></div><span class="chip" data-kind="modelled" id="monthly-chip">modelled · step 03</span></div>
             <div id="monthly"></div>
             <p class="small" id="monthly-note"></p>
           </div>
           <div class="card">
-            <div class="card-head"><h3>Panel layout</h3><span class="small" id="panels-key">darker = produces more</span></div>
+            <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Panel layout</h3></div><span class="small" id="panels-key">darker = produces more</span></div>
             <div id="panels"></div>
             <p class="small" id="panel-note"></p>
           </div>
         </div>
         <div class="card" id="how-card">
-          <div class="card-head"><h3>How this layout was made</h3><span class="chip" data-kind="assumption">assumption · block rules</span></div>
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>How this layout was made</h3></div><span class="chip" data-kind="assumption">assumption · block rules</span></div>
           <p class="note">Panels are placed in whole pairs and grouped into usable blocks. The layout avoids shaded or awkward spaces and keeps roof access clear.</p>
           <details class="rules-details"><summary>See the exact layout rules used to validate the estimate</summary>
           <ol class="note steps-list">
@@ -198,12 +199,12 @@
           <details class="model-details"><summary>The layout rules, with the file and constant behind each value</summary><div class="table-wrap"><table id="rules-table" class="rules-table"><thead><tr><th>Rule</th><th>Value</th></tr></thead><tbody><tr><td>East-West pairs</td><td>10° tilt, the two halves back to back<small class="rule-src">step02_pv_capacity/layout.py · EW_TILT_DEG = 10.0, EW_RIDGE_GAP_M = 0.0</small></td></tr><tr><td>Gap after each pair</td><td>0.40 m<small class="rule-src">step02_pv_capacity/layout.py · EW_VALLEY_GAP_M = 0.40</small></td></tr><tr><td>Gap between panels side by side</td><td>0.02 m<small class="rule-src">step02_pv_capacity/layout.py · EW_SIDE_GAP_M = 0.02</small></td></tr><tr><td>Edge setback from the roof edge</td><td>0 m<small class="rule-src">step02_pv_capacity/lidar_roof.py · EDGE_SETBACK_M = 0.0</small></td></tr><tr><td>Clearance around obstacles</td><td>0 m<small class="rule-src">step02_pv_capacity/lidar_roof.py · OBSTACLE_CLEARANCE_M = 0.0</small></td></tr><tr><td>Walkway around plant rooms and skylights (Neat blocks)</td><td>0.6 m<small class="rule-src">step03_simulate_generation/options.py · NEAT_RULES walkway_m = 0.6, skylight_walkway_m = 0.6</small></td></tr><tr><td>Smallest neat block</td><td>31 m² of panels<small class="rule-src">step03_simulate_generation/options.py · NEAT_RULES min_area_m2 = 31.0</small></td></tr><tr><td>Shortest block along the rows</td><td>2 panels or 4.5 m, whichever is shorter<small class="rule-src">step03_simulate_generation/options.py · NEAT_RULES min_length_panels = 2, min_length_m = 4.5</small></td></tr><tr><td>Neat block sunlight</td><td>block mean at least 75% of the roof's best panel (its 90th percentile)<small class="rule-src">step03_simulate_generation/options.py · NEAT_RULES min_share = 0.75, REFERENCE_PERCENTILE = 90</small></td></tr><tr><td>Shade</td><td>block mean shade loss at most 40% (both options)<small class="rule-src">step03_simulate_generation/options.py · FILL_RULES / NEAT_RULES max_shade = 0.4</small></td></tr><tr><td>Panel edge over the usable boundary</td><td>up to 0.25 m (half a LiDAR cell)<small class="rule-src">step02_pv_capacity/layout.py · EDGE_TOLERANCE_M = LIDAR_CELL_M / 2 = 0.25</small></td></tr><tr><td>Whole pairs only</td><td>no single panels or lone half-rows; a block may add a tail of up to 1 row of whole pairs<small class="rule-src">step02_pv_capacity/blocks.py; step03_simulate_generation/options.py · NEAT_RULES tail_rows = 1</small></td></tr><tr><td>Panel axis</td><td>one axis per Catastro building part; parts under 30 m² join a neighbour; touching parts within 3° are merged<small class="rule-src">step02_pv_capacity/layout.py · SMALL_PART_M2 = 30.0, PART_MERGE_DEG = 3.0</small></td></tr><tr><td>Which way a pair faces</td><td>per roof group, the direction with more kWh (tested on Commercial Standard, Neat blocks); within 1% it is a tie and the group follows the largest group<small class="rule-src">step03_simulate_generation/shade_yield.py · FACING_TIE = 0.01, FACING_WP = 540, FACING_OPTION = "neat"</small></td></tr><tr><td>Layout options</td><td>Fill the roof and Neat blocks<small class="rule-src">step03_simulate_generation/options.py · FILL_RULES, NEAT_RULES</small></td></tr><tr><td>Panels</td><td>540 W Commercial Standard (2.279 × 1.134 m) and 420 W Residential Standard (1.722 × 1.134 m)<small class="rule-src">step02_pv_capacity/panels.csv · cep9_540, residential_420</small></td></tr></tbody></table></div></details>
         </div>
         <div class="card" id="compare-card" hidden>
-          <div class="card-head"><h3>Another tool's panel plan, for comparison</h3></div>
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Another tool's panel plan, for comparison</h3></div></div>
           <img id="compare-img" alt="Panel plan from another tool for the same roof" loading="lazy">
           <p class="small" id="compare-caption"></p>
         </div>
         <div class="card">
-          <div class="card-head"><h3>All layouts side by side</h3><span class="chip" data-kind="assumption">assumption · block rules</span></div>
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>All layouts side by side</h3></div><span class="chip" data-kind="assumption">assumption · block rules</span></div>
           <details class="model-details"><summary>View exact layout metrics</summary><div class="table-wrap"><table id="layout-table"></table></div></details>
           <p class="small" id="layout-used"></p>
         </div>
@@ -211,10 +212,10 @@
           <div class="card-head"><div><span class="eyebrow">LATEST MODEL RUN · 3 DEC 2026</span><h3>Five public roofs, compared</h3></div><span class="chip" data-kind="modelled">LiDAR + synthetic demand</span></div>
           <p class="note">Compare the latest school and sports-centre cases under the same panel layout, demand scenario, investment option and connection assumption.</p>
           <div class="controls latest-host-controls">
-            <label class="field">Panel layout<select id="host-layout"><option value="540_neat">540 W · neat blocks</option><option value="540_max">540 W · fill roof</option><option value="420_neat">420 W · neat blocks</option><option value="420_max">420 W · fill roof</option></select></label>
-            <label class="field">Demand scenario<select id="host-demand"><option value="low">Low</option><option value="base" selected>Base</option><option value="high">High</option></select></label>
-            <label class="field">Investment option<select id="host-option"><option value="A">Sell surplus to grid</option><option value="B">Share with neighbours</option></select></label>
-            <label class="field">Connection assumption<select id="host-route"><option value="legal_hourly">Legal - hourly coefficients</option><option value="legal">Legal - fixed shares</option><option value="wired">Own cables</option></select></label>
+            <label class="field">Panel layout<select id="host-layout"><option value="540_neat">Commercial Standard, Neat blocks</option><option value="540_max">Commercial Standard, Fill the roof</option><option value="420_neat">Residential Standard, Neat blocks</option><option value="420_max">Residential Standard, Fill the roof</option></select></label>
+            <label class="field">Demand scenario<select id="host-demand"><option value="low">Low demand</option><option value="base" selected>Base demand</option><option value="high">High demand</option></select></label>
+            <label class="field">Investment option<select id="host-option"><option value="A">A · Sell the surplus to the grid</option><option value="B">B · Share with neighbours</option></select></label>
+            <label class="field">Connection assumption<select id="host-route"><option value="legal_hourly">Legal, hourly coefficients</option><option value="legal">Legal, fixed</option><option value="wired">Own cables</option></select></label>
           </div>
           <div class="latest-host-summary" id="host-run-summary" aria-live="polite"></div>
           <div class="latest-host-charts">
@@ -227,11 +228,11 @@
       </section>
 
       <section id="surplus">
-        <span class="eyebrow">3 - Energy match</span>
+        <span class="eyebrow">3 - Energy match · Institut Quatre Cantons (CEP9)</span>
         <h2>When is solar left over?</h2>
         <p class="lede" id="surplus-lede"></p>
         <div class="card">
-          <div class="card-head"><h3>Spare solar, every hour of the year</h3><span class="chip" data-kind="modelled">modelled · steps 04 and 07</span></div>
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Spare solar, every hour of the year</h3></div><span class="chip" data-kind="modelled">modelled · steps 04 and 07</span></div>
           <div class="seg" role="group" aria-label="Which spare solar" id="spare-view"></div>
           <div id="heatmap"></div>
           <div class="legend" id="heat-legend"></div>
@@ -325,12 +326,12 @@
         <p class="lede" id="prices-lede"></p>
         <div class="grid3">
           <div class="card">
-            <div class="card-head"><h3>Electricity price through the day</h3><span class="chip" data-kind="measured">measured · REE 2023-2025</span></div>
+            <div class="card-head"><div><span class="eyebrow">Both projects: Institut Quatre Cantons (CEP9) and A160 (Almogàvers 160)</span><h3>Electricity price through the day</h3></div><span class="chip" data-kind="measured">measured · REE 2023-2025</span></div>
             <div id="pricechart"></div>
             <div class="legend" id="price-legend"></div>
           </div>
           <div class="card">
-            <div class="card-head"><h3>Can prices be estimated a few days ahead?</h3><span class="chip" data-kind="modelled">modelled · step 06</span></div>
+            <div class="card-head"><div><span class="eyebrow">Both projects: Institut Quatre Cantons (CEP9) and A160 (Almogàvers 160)</span><h3>Can prices be estimated a few days ahead?</h3></div><span class="chip" data-kind="modelled">modelled · step 06</span></div>
             <p class="note">Compare the model with two simple forecasts. Lower error means a closer price estimate. It is tested on past prices from 2025, not a long-term price guarantee.</p>
             <div id="forecast-chart" aria-label="Forecast price error comparison by prediction horizon"></div>
             <div class="legend" id="forecast-legend"></div>
@@ -356,7 +357,7 @@
           <p class="small" id="money-note"></p>
         </div>
         <div class="card" id="agreed-card" hidden>
-          <div class="card-head"><h3>Two ways to share: our tool vs. CEP9's real terms</h3><span class="chip" data-kind="modelled">modelled · step 07</span></div>
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Two ways to share: our tool vs. CEP9's real terms</h3></div><span class="chip" data-kind="modelled">modelled · step 07</span></div>
           <p class="note" id="agreed-intro"></p>
           <div class="comparison-plot" id="agreed-chart" role="group" aria-label="Annual solar used under the modelled allocation and CEP9 fixed shares"></div>
           <details class="model-details"><summary>View participant-by-participant values</summary><div class="table-wrap"><table id="agreed-table"></table></div></details>
@@ -370,7 +371,7 @@
         <p class="lede">Compare the 25-year costs and returns for selling the surplus or sharing it. The calculation uses stated assumptions; it does not choose an investment for the owner.</p>
         <div class="research-caution"><strong>Historical model output · review required</strong><p>Earlier ROI figures combine allocation methods that need reconciliation. They are retained for research and are not an investment recommendation.</p></div>
         <div class="card" id="roi-card">
-          <div class="card-head"><h3>Money the owner has made so far, discounted</h3><span class="chip" data-kind="modelled">modelled · step 08 roi.py</span></div>
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Money the owner has made so far, discounted</h3></div><span class="chip" data-kind="modelled">modelled · step 08 roi.py</span></div>
           <div class="controls">
             <label class="field" for="roi-run">How the guests are linked
               <select id="roi-run"></select>
@@ -387,7 +388,7 @@
           <p class="small" id="roi-breakeven"></p>
         </div>
         <div class="card" id="roi-sens-card">
-          <div class="card-head"><h3>What moves the answer most</h3><span class="chip" data-kind="modelled">modelled · low and high values from costs.csv</span></div>
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>What moves the answer most</h3></div><span class="chip" data-kind="modelled">modelled · low and high values from costs.csv</span></div>
           <p class="note">Each input is varied on its own. The graphic shows how the recommendation's lead over the next option changes; crossing zero means the preferred option flips.</p>
           <div id="roi-sensitivity-chart" class="sensitivity-chart" aria-label="Investment sensitivity comparison for low and high cost assumptions"></div>
           <details class="model-details"><summary>View detailed sensitivity values</summary><div class="table-wrap"><table id="roi-sens"></table></div></details>
@@ -400,7 +401,7 @@
         <h2>How reliable are these estimates?</h2>
         <p class="lede">See what was measured, what was simulated, and where the evidence is still limited. The tool does not make the investment decision for you.</p>
         <div class="card model-benchmark-card">
-          <div class="card-head"><h3>Hourly-demand methods tested on unseen meters</h3><span class="chip" data-kind="measured">GoiEner held-out groups</span></div>
+          <div class="card-head"><div><span class="eyebrow">Both projects: Institut Quatre Cantons (CEP9) and A160 (Almogàvers 160)</span><h3>Hourly-demand methods tested on unseen meters</h3></div><span class="chip" data-kind="measured">GoiEner held-out groups</span></div>
           <p class="small">Share of daily energy assigned to the wrong hours · lower is better.</p>
           <div id="demand-shape-benchmark" class="benchmark-chart" role="img" aria-label="Held-out demand shape comparison; lower wrong-hour share is better"></div>
           <p class="benchmark-takeaway"><strong>Active:</strong> GoiEner type average. The gradient-boosting tests scored 0.1 percentage point lower, too small a gain to justify replacing the simpler baseline.</p>
