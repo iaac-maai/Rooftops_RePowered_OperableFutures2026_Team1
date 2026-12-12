@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "Two answers for what each of the 30 homes gets under CEP9's split: 681 kWh, €80 (€102 with taxes) in the reality-check sentence, and 654 kWh, €77 (€97 with taxes) in the table above it.",
-      "where": "UI/data/site_data.json compare_note (export_site_data.py --compare-note, older run); site_data.json agreed.per_building.homes_30 per_dwelling_used_kwh / per_dwelling_saving_eur / per_dwelling_saving_with_taxes_eur.",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "The owner page still says the figures come from \"the earlier {kwp} kWp run\" and that \"the ROI has not been rerun with the block-first layouts yet\", but the money now uses the 8 Dec 2026 East-West rerun on the real 108 panels.",
       "where": "Pipeline/examples/cep9_site_text.json text.small_print and text.invest_note (shown by UI/owner.js); Pipeline/data/roi/cep9_*/roi_summary.json (rerun 8 Dec 2026).",
       "next": "Next: team to confirm which is right.",
@@ -122,5 +114,7 @@
       "date": "12 Dec 2026"
     }
   ],
-  "_comment_warnings": "The boxes at the top of the Research page's Overview (site_data.json warnings), written by step09 cep9_real_blocks.py from here (12 Dec 2026). chip: Limitation or Check; review: true and date mark a box the team still has to confirm; where says which file and field each value comes from (shown in a drop-down)."
+  "_comment_warnings": "The boxes at the top of the Research page's Overview (site_data.json warnings), written by step09 cep9_real_blocks.py from here (12 Dec 2026). chip: Limitation or Check; review: true and date mark a box the team still has to confirm; where says which file and field each value comes from (shown in a drop-down).",
+  "compare_note": "Reality check: CEP9 says each home gets 400-700 kWh a year and saves EUR 120-140 [CEP9 presentation], and gets its 500 W (about 1% of the plant) free in exchange for community work [CEP9, 27 Nov 2026]. Under CEP9's real split (the 30 homes share 30%) our model gives each home about {homes_kwh} kWh, close to that, but only about EUR {homes_eur} (EUR {homes_eur_taxes} with taxes), because we value a kWh at the PVPC, which is cheap at midday. Homes on market tariffs pay more, which would explain most of the gap.",
+  "_comment_compare_note": "compare_note: the Research page's reality-check sentence under \"Two ways to share\" (site_data.json compare_note). {homes_kwh}, {homes_eur} and {homes_eur_taxes} are filled from agreed.per_building.homes_30 by step 09 (12 Dec 2026)."
 }

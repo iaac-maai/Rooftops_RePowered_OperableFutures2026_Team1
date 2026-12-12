@@ -13,14 +13,15 @@ stay as they are. New fields only, nothing renamed or removed (the website is ed
 
   site_data.json  roof.variants[actual]: blocks_not_in_use; traced[].in_use, traced[].block, traced[].note;
                   warnings (from examples/cep9_site_text.json, 12 Dec 2026); roof.below_note removed (12 Dec 2026);
-                  facts.usable_m2 = roof.usable_m2 (12 Dec 2026)
+                  facts.usable_m2 = roof.usable_m2 (12 Dec 2026); compare_note from cep9_site_text.json, per-home
+                  figures from agreed.per_building.homes_30 (12 Dec 2026)
   cep9_owner.json real.blocks_not_in_use; real.outline features: in_use, note
 """
 import json
 from pathlib import Path
 
 from .export_owner_data import owner_map
-from .export_site_data import actual_variant
+from .export_site_data import actual_variant, fill_compare_note
 
 HERE = Path(__file__).resolve().parents[1]
 ACTUAL = HERE / "examples" / "cep9_actual.json"
@@ -67,6 +68,8 @@ def refresh_site(site, actual):
     site["roof"].pop("below_note", None)
     # 12 Dec 2026: the Overview's usable roof is the current roof run's (roof.usable_m2, block-first LiDAR run), not
     # the old step 02 south-row run (577.2 m2)
+    # 12 Dec 2026: the reality-check sentence, its per-home figures read from agreed.per_building.homes_30
+    site["compare_note"] = fill_compare_note(text["compare_note"], site.get("agreed"))
     site["facts"]["usable_m2"] = {**site["facts"]["usable_m2"], "v": site["roof"]["usable_m2"],
                                   "note": "step 02, block-first East-West rules"}
     for path, value in TEXT.items():

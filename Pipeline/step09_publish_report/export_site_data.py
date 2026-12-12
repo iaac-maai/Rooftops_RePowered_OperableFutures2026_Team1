@@ -268,6 +268,20 @@ def read_sources(path):
     return sections
 
 
+def fill_compare_note(note, agreed):
+    """12 Dec 2026: the reality-check sentence takes the per-home figures from agreed.per_building.homes_30
+    ({homes_kwh}, {homes_eur}, {homes_eur_taxes}), so they follow the run instead of being typed."""
+    h = ((agreed or {}).get("per_building") or {}).get("homes_30") or {}
+    vals = {"homes_kwh": h.get("per_dwelling_used_kwh"), "homes_eur": h.get("per_dwelling_saving_eur"),
+            "homes_eur_taxes": h.get("per_dwelling_saving_with_taxes_eur")}
+    for k, v in vals.items():
+        if "{" + k + "}" in (note or ""):
+            if v is None:
+                raise SystemExit(f"compare note needs {k}, but agreed.per_building.homes_30 has no value for it")
+            note = note.replace("{" + k + "}", f"{round(v):,}")
+    return note
+
+
 def main():
     ap = argparse.ArgumentParser(description="Step 09: one data file for the website")
     ap.add_argument("--name", required=True, help="the folder name used in data\\<step>\\<name>")
@@ -501,7 +515,7 @@ def main():
                   "rows": inv},
         "sources": read_sources(args.sources),
         "agreed": agreed,
-        "compare_note": args.compare_note,
+        "compare_note": fill_compare_note(args.compare_note, agreed),
     }
     data["roi_sharing_check"] = roi_sharing_check(data)    # 8 Dec 2026, new field
     out = Path(args.out)
