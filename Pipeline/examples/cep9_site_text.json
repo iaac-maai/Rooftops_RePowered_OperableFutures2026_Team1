@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "The step 08 README says 9,600 of 77,405 kWh (12.4%) goes to the grid under CEP9's split; the Overview box above says 7,925 of 72,398 kWh (10.9%).",
-      "where": "Pipeline/step08_compare_investment/README.md line 173; Pipeline/examples/cep9_site_text.json warnings[0] (from roi_summary.json).",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "The Llevant fire station is stored with building type \"shop\".",
       "where": "UI/data/site_data.json buildings[3].kind, candidates[2].use_type, match.wired.candidates[2].use_type, match.legal.candidates[0].use_type.",
       "next": "Next: team to confirm which is right.",
