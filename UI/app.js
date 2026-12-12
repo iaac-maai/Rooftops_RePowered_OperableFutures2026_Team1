@@ -194,7 +194,8 @@
   // <id>_owner.json / <id>_case.json hold, and "—" with "not analysed for this building" for the rest.
   function property(D) {
     const S = D.step01 || { properties: [], gaps: [] };
-    const recs = { cep9: S.properties.find((r) => r.refcat === "3241428DF3834A"), a160: S.properties.find((r) => r.refcat === "2635601DF3823F") };
+    // step 01 records by building id (buildings.json): every worked example has one; screening buildings use their owner.json
+    const recs = Object.fromEntries(S.properties.filter((r) => r.id).map((r) => [r.id, r]));
     const dl = $("known-props"), kb = $("known-buttons"), msg = $("search-msg"), card = $("prop-card");
     const ORDER = ["cep9", "esc_pereiv", "esc_bogatell", "p180", "a160"];
     let list = [];
