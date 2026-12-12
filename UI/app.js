@@ -266,7 +266,9 @@
       field(f, "Building height", r.building_height_m != null ? fmt(r.building_height_m, 1) + " m" : null, r.height_source ? "from " + r.height_source.replace("lidar", "LiDAR") : "");
       field(f, "Roof area", r.footprint_area_m2 != null ? fmt(r.footprint_area_m2, 0) + " m²" : null, r.footprint_source === "lidar" ? "traced from LiDAR (no building in Catastro)" : "Catastro");
       field(fd, "LiDAR sheets", (r.lidar_tiles || []).map((t) => (t.match(/1km(\d+)/) || [, t])[1]).join(", "), "ICGC Territorial LiDAR");
-      field(f, "Roof shape", r.flat_roof == null ? null : (r.flat_roof ? "flat" : "sloped") + (rf.flat_share != null ? `: ${pct(rf.flat_share)} of cells under 5°, median slope ${fmt(rf.median_slope_deg, 1)}°` : ""), "modelled from LiDAR");
+      // 12 Dec 2026: roof_check = the flat-roof check passed in a later run (A160's worked example): its numbers, not "sloped"
+      const cells = rf.flat_share != null ? `${pct(rf.flat_share)} of cells under 5°, median slope ${fmt(rf.median_slope_deg, 1)}°` : "";
+      field(f, "Roof shape", r.roof_check ? `${cells}: ${r.roof_check}` : r.flat_roof == null ? null : (r.flat_roof ? "flat" : "sloped") + (cells ? ": " + cells : ""), "modelled from LiDAR");
       field(f, "Sources", "Catastro INSPIRE, ICGC LiDAR" + (r.heritage_source ? ", Open Data BCN heritage catalogue" : ""), "step 01 record in site_data.json");
       field(fd, "Roof height range", rf.roof_height_min != null ? `${fmt(rf.roof_height_min, 1)} to ${fmt(rf.roof_height_max, 1)} m` : null, "LiDAR");
       field(fd, "Heritage protected", r.heritage_protected == null ? (r.heritage_level ? `no, but ${r.heritage_level}` : null)

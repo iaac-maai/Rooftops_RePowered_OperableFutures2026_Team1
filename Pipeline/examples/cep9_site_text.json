@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "A160 (Almogàvers 160) is a worked example on the owner tabs, but its property card says the roof does not look flat and is outside the tool's scope.",
-      "where": "UI/data/site_data.json step01.properties[1] flat_roof = false and its warning; UI/data/buildings.json a160 showcase = true.",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "The A160 (Almogàvers 160) case on the map \"Where the buildings are\" shows guests (NH hotel, 18 social homes, Institut ITAEB) that are not in A160's partner ranking on the Sharing tab.",
       "where": "UI/data/site_data.json step01.cases (a160) map features; UI/data/a160_case.json scenarios.base.agreed_hourly.community.ranking.",
       "next": "Next: team to confirm which is right.",

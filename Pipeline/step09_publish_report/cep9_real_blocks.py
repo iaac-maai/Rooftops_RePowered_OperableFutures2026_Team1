@@ -29,6 +29,7 @@ ACTUAL = HERE / "examples" / "cep9_actual.json"
 WEB = HERE.parent / "UI" / "data"
 REAL_KEYS = ("blocks", "blocks_not_in_use", "traced", "traced_by", "model_panels_on_blocks", "model_kwh_per_kwp",
              "model_yearly_kwh")
+PROPERTY_FILES = ("a160_building.json",)   # step 01 records shown on the Research page (export_site_data --property)
 NOT_IN_USE_LABEL = "Not in use / not counted in the 108"
 
 # the old wording that read 130 as a possible installed count, or waited on CEP9 to confirm it -> the new wording
@@ -69,6 +70,15 @@ def refresh_site(site, actual):
     site["roof"].pop("below_note", None)
     # 12 Dec 2026: the Overview's usable roof is the current roof run's (roof.usable_m2, block-first LiDAR run), not
     # the old step 02 south-row run (577.2 m2)
+    # 12 Dec 2026: the property records' check results, from the --property files export_site_data read (A160: its
+    # roof passed with the worked-example run, so the step 01 "not flat" warning is gone and roof_check is shown)
+    for name in PROPERTY_FILES:
+        rec = json.loads((HERE / "examples" / name).read_text(encoding="utf-8"))
+        for prop in site.get("step01", {}).get("properties", []):
+            if prop.get("refcat") == rec.get("refcat"):
+                for k in ("warnings", "roof_check"):
+                    if k in rec:
+                        prop[k] = rec[k]
     # 12 Dec 2026: a member's building type as the website shows it (the fire station's use_type "shop" stays: it
     # picks the day shape), in every list that carries the member
     labels = text.get("kind_labels", {})
