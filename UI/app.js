@@ -924,50 +924,59 @@
     draw();
   }
 
-  const BCOL = ["--s1", "--s2", "--s3", "--s7"];
+  // 12 Dec 2026: Institut Quatre Cantons (CEP9): solar and members' use across a day, from data/hourly/cep9.json (the
+  // owner tabs' file), on its three days. Solar = Production #d5a532 (filled); the host = Host consumption #438766, dashed,
+  // drawn on top (Institut Maria Espinalt uses the same 2018 school average, so the two lines overlap); each member in
+  // its map colour (MEMBER).
+  const HOST_LINE = "#438766", SOLAR = "#d5a532";
   function neighbours(D) {
     $("nb-eyebrow").textContent = "4 - Sharing options · Institut Quatre Cantons (CEP9)";
-    $("nb-lede").textContent = "Compare nearby building demand with solar the host does not use. Locations and demand are estimates, not confirmed participants.";
+    $("nb-lede").textContent = "Compare the members' hourly use with the solar of the real plant. Demand is estimated, not metered; the members are CEP9's real members.";
     const B = D.buildings;
-    const colors = B.map((_, i) => css(BCOL[i] || "--ink-3"));
-    let daytype = "weekday", season = "spring_autumn";
-    // solar and use from the same months (step09_publish_report/site_views.py season_profiles)
-    const SS = D.host.solar_by_season;
-    const SL = D.host.season_labels || {};
-    const use = (b) => (b.profile_by_season ? b.profile_by_season[season][daytype] : b.profile[daytype]);
-    const who = (b) => (b.id === "host" ? b.label : `${b.label} (${b.distance_label || fmt(b.distance_m) + " m"})`);
-    let solar;
-    function draw() {
-      solar = SS ? SS[season][daytype] : D.roof.solar_day_by_month[6];
+    const labelOf = (b) => (b.id === "host" ? PROJECT.cep9 + " (host)" : (MEMBER[b.id] || {}).name || b.label);
+    const colorOf = (b) => (b.id === "host" ? HOST_LINE : (MEMBER[b.id] || {}).color || css("--ink-3"));
+    let day = "open_weekday";
+    function draw(H) {
+      const d = H.days[day], scen = H.scenarios.includes("base") ? "base" : H.scenarios[0];
+      const solar = d.production_kwh, host = d.demand_kwh[scen];
+      const members = B.filter((b) => b.id !== "host" && d.partner_demand_kwh && d.partner_demand_kwh[b.id]);
       const f = frame($("profiles"), 720, 280, { l: 44, r: 10, t: 24, b: 26 });
-      const all = [solar, ...B.map((b) => use(b))];
+      f.svg.setAttribute("aria-label", `${PROJECT.cep9}: solar and members' use, ${d.label}`);
+      const all = [solar, host, ...members.map((b) => d.partner_demand_kwh[b.id])];
       const max = niceMax(Math.max(...all.flat()));
       yAxis(f, max, 4, (v) => fmt(v, max < 5 ? 1 : 0), "kWh per hour");
       hourAxis(f, 24);
       const area = linePath(solar, f, max, 24) + `L${f.m.l + (23.5 / 24) * f.iw},${f.m.t + f.ih}L${f.m.l + (0.5 / 24) * f.iw},${f.m.t + f.ih}Z`;
-      el("path", { d: area, fill: css("--solar-soft"), stroke: css("--solar"), "stroke-width": 2 }, f.svg);
-      B.forEach((b, i) => el("path", { d: linePath(use(b), f, max, 24), fill: "none", stroke: colors[i], "stroke-width": 2 }, f.svg));
-      crosshair(f, 24, (i) => String(i).padStart(2, "0") + ":00 · " + (SL[season] || season) + " · " + daytype,
-        (i) => [{ value: fmt(solar[i], 1) + " kWh", label: "solar, same months", color: css("--solar") },
-          ...B.map((b, k) => ({ value: fmt(use(b)[i], 1) + " kWh", label: who(b), color: colors[k] }))]);
-      legend($("profiles-legend"), [{ label: `Solar, ${(SL[season] || season).toLowerCase()} average`, color: css("--solar") }, ...B.map((b, i) => ({ label: who(b), color: colors[i], line: true }))]);
+      el("path", { d: area, fill: SOLAR, "fill-opacity": 0.22, stroke: SOLAR, "stroke-width": 2 }, f.svg);
+      for (const b of members) el("path", { d: linePath(d.partner_demand_kwh[b.id], f, max, 24), fill: "none", stroke: colorOf(b), "stroke-width": 2 }, f.svg);
+      el("path", { d: linePath(host, f, max, 24), fill: "none", stroke: HOST_LINE, "stroke-width": 2.5, "stroke-dasharray": "6 4" }, f.svg);
+      crosshair(f, 24, (i) => String(i).padStart(2, "0") + ":00 · " + d.label,
+        (i) => [{ value: fmt(solar[i], 1) + " kWh", label: "Production", color: SOLAR }, { value: fmt(host[i], 1) + " kWh", label: labelOf({ id: "host" }), color: HOST_LINE },
+          ...members.map((b) => ({ value: fmt(d.partner_demand_kwh[b.id][i], 1) + " kWh", label: labelOf(b), color: colorOf(b) }))]);
+      const lg = $("profiles-legend");
+      legend(lg, [{ label: "Production (solar)", color: SOLAR }, { label: labelOf({ id: "host" }) + ", dashed", color: HOST_LINE, line: true },
+        ...members.map((b) => ({ label: labelOf(b), color: colorOf(b), line: true }))]);
+      const same = members.find((b) => b.id === "maria_espinalt");
+      if (same) el("span", { class: "small", text: "Institut Quatre Cantons and Institut Maria Espinalt use the same school average, so their lines overlap." }, lg);
+      $("profiles-note").textContent = `${d.day}. Production = the real plant's modelled hourly solar (data/hourly/cep9.json). Each building's use is estimated, not metered (${H.demand_source}).`;
     }
-    for (const [id, set] of [["daytype", (v) => { daytype = v; }], ["season", (v) => { season = v; }]]) {
-      $(id).addEventListener("click", (e) => {
-        const b = e.target.closest("button"); if (!b) return;
-        set(b.dataset.v);
-        for (const x of $(id).children) x.setAttribute("aria-pressed", String(x === b));
-        draw();
-      });
-    }
-    draw();
+    const seg = $("memberday");
+    hourlyCep9().then((H) => {
+      seg.replaceChildren();
+      for (const k of Object.keys(H.days)) {
+        const b = el("button", { type: "button", "aria-pressed": String(k === day), "data-v": k, text: H.days[k].label }, seg);
+        b.addEventListener("click", () => { day = k; for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); draw(H); });
+      }
+      draw(H);
+    }).catch(failNote("profiles-note"));
     // list
+    const colors = B.map(colorOf);
     const list = $("blist");
     B.forEach((b, i) => {
       const r = el("div", { class: "brow" }, list);
-      el("span", { class: "dot", style: "background:" + colors[i] }, r);
+      el("span", { class: "dot", style: "background:" + (b.id === "host" ? HOST_MAP : colors[i]) }, r);
       const t = el("div", {}, r);
-      el("div", { text: b.label }, t);
+      el("div", { text: labelOf(b) }, t);
       el("div", { class: "meta", text: (b.id === "host" ? "Host · " : (b.distance_label === "location private" ? "location private · " : b.distance_label + " away · ")) + b.kind + " · " + (b.source.startsWith("proxy") ? "estimated use" : b.source) }, t);
       el("div", { class: "num", text: fmt(b.yearly_kwh) + " kWh/yr" }, r);
     });
