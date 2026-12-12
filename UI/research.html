@@ -148,11 +148,14 @@
         <p class="lede" id="roof-lede"></p>
         <div class="card">
           <div class="card-head">
-            <h3>Choose a panel layout</h3>
+            <span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Choose a panel layout</h3>
             <div class="controls">
               <div class="seg tabs" role="group" aria-label="Layout" id="layoutpick"></div>
+              <span class="small">Panel orientation</span><div class="seg" role="group" aria-label="Panel orientation" id="orientpick"></div>
             </div>
           </div>
+          <p class="note"><b>South is shown only to compare: East-West fits more panels and gives more kWh a year, so Sharing and Investment always use East-West.</b></p>
+          <p class="small" id="south-note" hidden>South layouts: the same roof and block rules, rows facing south at the tilt that gives the most kWh (data/cep9_owner.json, as on the Roof potential tab).</p>
           <p class="note" id="layout-rule"></p>
           <div class="stats" id="layout-stats"></div>
         </div>
@@ -482,6 +485,7 @@
 </div>
 <div class="tip" id="tip" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="option-labels.js"></script>
 <script src="app.js"></script>
 <script src="latest-host-runs.js"></script>
 <script src="research-experiment.js"></script>

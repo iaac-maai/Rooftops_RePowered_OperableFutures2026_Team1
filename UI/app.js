@@ -478,16 +478,38 @@
     const actualV = tabs.find((v) => v.actual);
     const tabHost = $("layoutpick");
     tabHost.replaceChildren();
+    // 12 Dec 2026: names from option-labels.js, as on the Roof potential tab
+    const OL = window.OptionLabels;
+    const nameOf = (v) => (v.actual ? OL.layout("as_installed") : OL.layout(v.panel_wp + "_" + v.option + (v.south ? "_south" : "")));
     for (const v of tabs) {
-      const b = el("button", { type: "button", "aria-pressed": String(keyOf(v) === state.key), text: v.actual ? "Actual" : `${({ 540: "Commercial Standard", 420: "Residential Standard" })[v.panel_wp] || v.panel_wp + " W"}, ${v.name.toLowerCase()}` }, tabHost);
+      const b = el("button", { type: "button", "aria-pressed": String(keyOf(v) === state.key), text: nameOf(v) }, tabHost);
       b.addEventListener("click", () => {
         state.key = keyOf(v);
         for (const x of tabHost.children) x.setAttribute("aria-pressed", String(x === b));
         draw();
       });
     }
+    // Panel orientation (12 Dec 2026), the Roof potential tab's switch: South layouts from data/cep9_owner.json, the same
+    // file the owner tabs read. South is shown only to compare; Sharing and Investment always use East-West.
+    state.orient = "ew";
+    let owner = null, ownerLoad = null;
+    const orientHost = $("orientpick");
+    for (const [k, label] of [["ew", OL.ORIENT.ew], ["south", OL.ORIENT.south]]) {
+      const b = el("button", { type: "button", "aria-pressed": String(k === state.orient), "data-v": k, text: label }, orientHost);
+      b.addEventListener("click", () => {
+        state.orient = k;
+        for (const x of orientHost.children) x.setAttribute("aria-pressed", String(x === b));
+        if (k === "south" && !owner) {
+          ownerLoad = ownerLoad || fetch("data/cep9_owner.json").then((r) => r.json()).then((o) => { owner = o; addSouthRows(); });
+          ownerLoad.then(draw).catch(() => { $("layout-rule").textContent = "The South layouts (data/cep9_owner.json) could not be loaded."; });
+        } else draw();
+      });
+    }
+    const southOf = (v) => {
+      const L = owner && owner.layouts[`${v.panel_wp}_${v.option}_south`];
+      return L ? { ...L, south: true, key: `${v.panel_wp}_${v.option}_south` } : null;
+    };
     validation(tabs);
-    ruleChange(D.roof.rule_change, actualV);
 
     // table of every layout
     const t = $("layout-table");
@@ -497,7 +519,7 @@
     const tb = el("tbody", {}, t);
     const rows = V.map((v) => {
       const r = el("tr", {}, tb);
-      el("td", { text: v.name }, r);
+      el("td", { text: nameOf(v) + (v.actual ? "" : " · " + OL.ORIENT.ew) }, r);
       el("td", { text: v.panel_wp + " W" }, r);
       el("td", { class: "n", text: fmt(v.panels) }, r);
       el("td", { class: "n", text: fmt(v.kwp, v.actual ? 2 : 1) }, r);
@@ -505,18 +527,36 @@
       el("td", { class: "n", text: fmt(v.kwh_per_kwp) }, r);
       return [v, r];
     });
-    const usedV = V.find((v) => v.option === chosen.option && v.panel_wp === chosen.panel_wp);
-    $("layout-used").textContent = "The rest of the page uses " + (usedV ? usedV.name.toLowerCase() + " with " + usedV.panel_wp + " W panels" : "the selected layout") + ". Choose another option above to compare roof scenarios.";
+    // 12 Dec 2026: the money and sharing sections use the real plant (East-West rerun of 8 Dec 2026, roi_summary.json)
+    const roiRun = D.roi && (D.roi[D.default_conn] || Object.values(D.roi)[0]);
+    $("layout-used").textContent = `Sharing and Investment on this page use the real plant: ${actualV ? fmt(actualV.panels) + " panels in blocks B, C and D, " : ""}${OL.layout("as_installed")}, ${OL.ORIENT.ew}` +
+      (roiRun ? `, ${fmt(roiRun.kwp, 2)} kWp.` : ".") + " The other layouts are what-ifs on the same roof, treated as empty.";
+    function addSouthRows() {
+      for (const v of V.filter((x) => !x.actual)) {
+        const sv = southOf(v);
+        if (!sv) continue;
+        const r = el("tr", {}, tb);
+        el("td", { text: OL.layout(sv.key) }, r);
+        el("td", { text: sv.panel_wp + " W" }, r);
+        el("td", { class: "n", text: fmt(sv.panels) }, r);
+        el("td", { class: "n", text: fmt(sv.kwp, 1) }, r);
+        el("td", { class: "n", text: fmt(sv.yearly_kwh) }, r);
+        el("td", { class: "n", text: fmt(sv.kwh_per_kwp) }, r);
+        rows.push([sv.key, r]);
+      }
+    }
 
     function draw() {
-      const v = pick();
-      if (!v) return;
-      for (const [rv, r] of rows) r.classList.toggle("pick", rv === v);
+      const v0 = pick();
+      if (!v0) return;
+      const v = state.orient === "south" && !v0.actual && southOf(v0) ? southOf(v0) : v0;
+      for (const [rv, r] of rows) r.classList.toggle("pick", rv === v || rv === v.key);
+      $("south-note").hidden = state.orient !== "south";
       $("monthly-chip").dataset.kind = v.actual ? "reported" : "modelled";
       $("monthly-chip").textContent = v.actual ? "reported total · our monthly shape" : "modelled · step 03";
       $("layout-rule").textContent = v.actual
         ? "Published CEP9 installation data. Compare the modelled roof layout with the panels reported on the real roof."
-        : v.name + ": " + v.rule + (v.blocks ? " " + v.blocks + " blocks." : "");
+        : nameOf(v) + (v.south ? ` (rows facing south, tilted ${fmt(v.tilt_deg)}°)` : ` (${OL.ORIENT.ew} pairs)`) + ": " + v.rule + (v.blocks ? ". " + v.blocks + " blocks." : "");
       const st = $("layout-stats");
       st.replaceChildren();
       for (const [label, val, unit] of [["Panels", fmt(v.panels), ""], ["Peak power", fmt(v.kwp, v.actual ? 2 : 1), "kWp"],
@@ -533,8 +573,10 @@
       // one y-axis for every layout, so switching layouts compares like with like
       const m = v.monthly_kwh || D.roof.monthly_kwh;
       const f = frame($("monthly"), 560, 240, { l: 48, r: 8, t: 22, b: 26 });
-      const max = niceMax(Math.max(...V.flatMap((x) => x.monthly_kwh || m)));
-      const full = (V.find((x) => x.option === "max" && x.panel_wp === v.panel_wp) || {}).monthly_kwh;
+      const southM = owner ? Object.values(owner.layouts).filter((x) => x.orientation === "south").map((x) => x.monthly_kwh) : [];
+      const max = niceMax(Math.max(...V.flatMap((x) => x.monthly_kwh || m), ...southM.flat()));
+      const full = v.south ? (southOf({ panel_wp: v.panel_wp, option: "max" }) || {}).monthly_kwh
+        : (V.find((x) => x.option === "max" && x.panel_wp === v.panel_wp) || {}).monthly_kwh;
       yAxis(f, max, 4, (x) => fmt(x), "kWh");
       const bw = f.iw / 12;
       const defs = el("defs", {}, f.svg);
@@ -575,6 +617,7 @@
         (actualV && actualV.obstacles && actualV.obstacles.length ? "blue dashed = skylights; " : "") + "darker = produces more; cream = usable roof; only placed panels are drawn";
       $("how-card").hidden = !!v.actual;
       if (v.actual) { drawActual(v); return; }
+      if (v.south) { drawSouth(v); return; }
       // panel drawing: same frame for every layout, same colours for every layout of one panel model
       const all = V.flatMap((x) => x.panel_list);
       const outlines = D.roof.outlines || [], usableA = D.roof.usable_areas || [], reservedA = D.roof.reserved_areas || [];
@@ -755,6 +798,41 @@
         r.addEventListener("pointermove", (evt) => showTip(evt, "Skylight · no panels", [{ value: fmt(o.area_m2) + " m²", label: o.what || o.name }]));
         r.addEventListener("pointerleave", hideTip);
       }
+    }
+
+    // a South layout (12 Dec 2026) from cep9_owner.json: lon/lat outline, usable roof, panels and the real plant's blocks,
+    // drawn on a local flat projection; darker = more kWh, on the same colour steps as the East-West plans
+    function drawSouth(v) {
+      const feats = v.geojson.features, rings = (fc) => ((fc && fc.features) || []).flatMap((f) => f.geometry.type === "Polygon" ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map((p) => p[0]));
+      const outl = rings(owner.outline), use = rings(owner.usable), real = ((owner.real && owner.real.outline && owner.real.outline.features) || []).filter((f) => f.properties.in_use !== false).map((f) => f.geometry.coordinates[0]);
+      const all = [...outl, ...feats.map((f) => f.geometry.coordinates[0])].flat();
+      const lat0 = all.reduce((a, q) => a + q[1], 0) / all.length, kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
+      const xs = all.map((q) => q[0] * kx), ys = all.map((q) => q[1] * ky);
+      const x0 = Math.min(...xs) - 2, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 2, y1 = Math.max(...ys) + 2;
+      const scale = 300 / Math.max(x1 - x0, y1 - y0);
+      const g = frame($("panels"), (x1 - x0) * scale + 20, (y1 - y0) * scale + 20, { l: 10, r: 10, t: 10, b: 10 });
+      g.svg.setAttribute("aria-label", `Panel plan, ${nameOf(v)}, Institut Quatre Cantons (CEP9)`);
+      const P = (q) => (10 + (q[0] * kx - x0) * scale).toFixed(1) + "," + (10 + (y1 - q[1] * ky) * scale).toFixed(1);
+      const d = (r) => "M" + r.map(P).join("L") + "Z";
+      for (const r of outl) el("path", { d: d(r), fill: css("--paper-2"), stroke: css("--ink-3"), "stroke-width": 1.2 }, g.svg);
+      for (const r of use) el("path", { d: d(r), fill: css("--solar-soft"), stroke: "none" }, g.svg);
+      const ks = Object.values(owner.layouts).filter((x) => x.orientation === "south" && x.panel_wp === v.panel_wp).flatMap((x) => x.geojson.features.map((f) => f.properties.kwh));
+      const kmin = Math.min(...ks), kmax = Math.max(...ks), seq = ["--seq-2", "--seq-3", "--seq-4", "--seq-5"].map(css);
+      for (const f of feats) {
+        const k = f.properties.kwh, tt = kmax > kmin ? (k - kmin) / (kmax - kmin) : 1;
+        const r = el("path", { d: d(f.geometry.coordinates[0]), fill: seq[Math.min(3, Math.floor(tt * 4))], stroke: css("--panel"), "stroke-width": 0.6 }, g.svg);
+        r.addEventListener("pointermove", (evt) => showTip(evt, "Panel", [{ value: fmt(k) + " kWh/yr", label: "" }]));
+        r.addEventListener("pointerleave", hideTip);
+      }
+      for (const r of real) {
+        el("path", { d: d(r), fill: "none", stroke: css("--panel"), "stroke-width": 3, "pointer-events": "none" }, g.svg);
+        el("path", { d: d(r), fill: "none", stroke: css("--actual"), "stroke-width": 1.4, "pointer-events": "none" }, g.svg);
+      }
+      const vk = feats.map((f) => f.properties.kwh);
+      $("panel-note").textContent = `${fmt(Math.min(...vk))} to ${fmt(Math.max(...vk))} kWh a year per panel. Rows facing south (azimuth ${fmt(owner.south.azimuth_deg)}°), tilted ${fmt(v.tilt_deg)}°, mean shade loss ${pct(v.mean_shade_loss)}. ${owner.south.note}`;
+      const host = $("funnel");
+      host.className = "note"; host.textContent = "The step-by-step panel counts (fit, shaded, weak, loose) are worked out for the East-West layouts only.";
+      $("funnel-legend").replaceChildren();
     }
 
     function drawActual(v) {
