@@ -335,3 +335,4 @@ body.research-view .map-stage>#map{display:block;visibility:hidden}
 .map-partners.reveal .map-partner{animation:partner-in .35s ease both;animation-delay:calc(var(--i)*120ms)}
 @keyframes partner-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 #i-partners-slot .map-partners{width:auto;margin:18px 0 4px;background:#f1f6ef;box-shadow:none}
+.kind-note{display:block;font-size:10px;color:#8a9b8e;font-weight:400;letter-spacing:0}

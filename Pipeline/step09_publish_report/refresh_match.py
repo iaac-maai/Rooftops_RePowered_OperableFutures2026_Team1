@@ -6,6 +6,7 @@ It reads data/match/<name>_wired and <name>_legal/match_summary.json, the files 
 --match-dir, and leaves every other field of site_data.json as it is. 12 Dec 2026: CEP9's match was rerun on the
 East-West run on the real 108 panels (data/host/cep9, 72,398 kWh a year) with the 27 Nov flags (reach 2,000 m,
 examples/cep9_members.csv); the step 07 CLI now caps the reach at 100 m, so optimise.run was called directly.
+Then run `py -m step09_publish_report.cep9_real_blocks`, which adds the display fields (kind_label, kind_note).
 """
 import argparse
 import json

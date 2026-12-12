@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "The Llevant fire station is stored with building type \"shop\".",
-      "where": "UI/data/site_data.json buildings[3].kind, candidates[2].use_type, match.wired.candidates[2].use_type, match.legal.candidates[0].use_type.",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "The \"Neat blocks\" option text says blocks of at least 6 m² with each panel at least 75% of the roof's best, but the rule the layouts use is a smallest block of 31 m² (the \"Layout rules we use\" table follows the code that runs).",
       "where": "Pipeline/step03_simulate_generation/options.py OPTIONS[1] (min_area_m2 6, min_share 0.75, NEAT_MIN_AREA_M2); options.py NEAT_RULES (line 197, min_area_m2=31.0).",
       "next": "Next: team to confirm which is right.",
@@ -100,5 +92,12 @@
   ],
   "_comment_warnings": "The boxes at the top of the Research page's Overview (site_data.json warnings), written by step09 cep9_real_blocks.py from here (12 Dec 2026). chip: Limitation or Check; review: true and date mark a box the team still has to confirm; where says which file and field each value comes from (shown in a drop-down).",
   "compare_note": "Reality check: CEP9 says each home gets 400-700 kWh a year and saves EUR 120-140 [CEP9 presentation], and gets its 500 W (about 1% of the plant) free in exchange for community work [CEP9, 27 Nov 2026]. Under CEP9's real split (the 30 homes share 30%) our model gives each home about {homes_kwh} kWh, close to that, but only about EUR {homes_eur} (EUR {homes_eur_taxes} with taxes), because we value a kWh at the PVPC, which is cheap at midday. Homes on market tariffs pay more, which would explain most of the gap.",
-  "_comment_compare_note": "compare_note: the Research page's reality-check sentence under \"Two ways to share\" (site_data.json compare_note). {homes_kwh}, {homes_eur} and {homes_eur_taxes} are filled from agreed.per_building.homes_30 by step 09 (12 Dec 2026)."
+  "_comment_compare_note": "compare_note: the Research page's reality-check sentence under \"Two ways to share\" (site_data.json compare_note). {homes_kwh}, {homes_eur} and {homes_eur_taxes} are filled from agreed.per_building.homes_30 by step 09 (12 Dec 2026).",
+  "kind_labels": {
+    "bombers_llevant": {
+      "kind_label": "Fire station",
+      "kind_note": "day shape: shop (ASSUMPTION)"
+    }
+  },
+  "_comment_kind_labels": "kind_labels: what the website shows as a member's building type, and a grey note, without changing its use_type in examples/cep9_members.csv (\"shop\" picks the fire station's day shape and so its demand). Written by step 09 cep9_real_blocks.py into site_data.json buildings, candidates and match.*.candidates (12 Dec 2026)."
 }

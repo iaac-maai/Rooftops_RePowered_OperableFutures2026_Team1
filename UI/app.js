@@ -1015,7 +1015,9 @@
       el("span", { class: "dot", style: "background:" + (b.id === "host" ? HOST_MAP : colors[i]) }, r);
       const t = el("div", {}, r);
       el("div", { text: labelOf(b) }, t);
-      el("div", { class: "meta", text: (b.id === "host" ? "Host · " : (b.distance_label === "location private" ? "location private · " : b.distance_label + " away · ")) + b.kind + " · " + (b.source.startsWith("proxy") ? "estimated use" : b.source) }, t);
+      el("div", { class: "meta", text: (b.id === "host" ? "Host · " : (b.distance_label === "location private" ? "location private · " : b.distance_label + " away · ")) + (b.kind_label || b.kind) + " · " + (b.source.startsWith("proxy") ? "estimated use" : b.source) }, t);
+      // 12 Dec 2026: the type the site shows (kind_label), with the day-shape assumption in grey when it differs
+      if (b.kind_note) el("small", { class: "kind-note", text: b.kind_note }, t);
       el("div", { class: "num", text: fmt(b.yearly_kwh) + " kWh/yr" }, r);
     });
     reachMap();

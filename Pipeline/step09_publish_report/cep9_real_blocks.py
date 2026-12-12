@@ -14,7 +14,8 @@ stay as they are. New fields only, nothing renamed or removed (the website is ed
   site_data.json  roof.variants[actual]: blocks_not_in_use; traced[].in_use, traced[].block, traced[].note;
                   warnings (from examples/cep9_site_text.json, 12 Dec 2026); roof.below_note removed (12 Dec 2026);
                   facts.usable_m2 = roof.usable_m2 (12 Dec 2026); compare_note from cep9_site_text.json, per-home
-                  figures from agreed.per_building.homes_30 (12 Dec 2026)
+                  figures from agreed.per_building.homes_30 (12 Dec 2026); kind_label / kind_note on members whose
+                  shown type differs from their use_type (the fire station, 12 Dec 2026)
   cep9_owner.json real.blocks_not_in_use; real.outline features: in_use, note
 """
 import json
@@ -68,6 +69,16 @@ def refresh_site(site, actual):
     site["roof"].pop("below_note", None)
     # 12 Dec 2026: the Overview's usable roof is the current roof run's (roof.usable_m2, block-first LiDAR run), not
     # the old step 02 south-row run (577.2 m2)
+    # 12 Dec 2026: a member's building type as the website shows it (the fire station's use_type "shop" stays: it
+    # picks the day shape), in every list that carries the member
+    labels = text.get("kind_labels", {})
+    lists = [site.get("buildings", []), site.get("candidates", [])] + \
+        [m.get("candidates", []) for m in (site.get("match") or {}).values()]
+    for rows in lists:
+        for r in rows:
+            extra = labels.get(r.get("id") or r.get("building_id"))
+            if extra:
+                r.update(extra)
     # 12 Dec 2026: the reality-check sentence, its per-home figures read from agreed.per_building.homes_30
     site["compare_note"] = fill_compare_note(text["compare_note"], site.get("agreed"))
     site["facts"]["usable_m2"] = {**site["facts"]["usable_m2"], "v": site["roof"]["usable_m2"],

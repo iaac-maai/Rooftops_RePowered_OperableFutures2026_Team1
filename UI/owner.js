@@ -314,7 +314,8 @@
         type: r.use_type ? typologyWord(r.use_type) || 'Building' : PLOT_ID.test(name) ? 'Building' : name,
         dist: r.distance_m != null ? `${fmt(r.distance_m)} m` : info.distance_label || 'location private',
         icon: ICONS.of(`${use} ${PLOT_ID.test(name) ? '' : name}`),
-        on: !clickable || P.kept.includes(id), toggle: listed.includes(id), locked: !(P && P.shown.includes(id))}];
+        on: !clickable || P.kept.includes(id), toggle: listed.includes(id), locked: !(P && P.shown.includes(id)),
+        note: info.kind_note || r.kind_note || ''}];   // 12 Dec 2026: e.g. the fire station's "day shape: shop (ASSUMPTION)"
     }));
     return {RV, C, P, clickable, listed, members, items};
   }
@@ -333,7 +334,7 @@
     const sharePct = s => s > 0 && s < 0.01 ? `${(s * 100).toFixed(1)}%` : pct(s);   // 0.4%, not 0%
     const maxShare = Math.max(1e-9, (per.host || {}).share || 0, ...ids.map(id => (data(id) || {}).share || 0));
     for (const id of ['host', ...ids]) {
-      const isHost = id === 'host', m = isHost ? per.host : data(id), {r = {}, type, dist, icon, locked} = items.get(id) || {};
+      const isHost = id === 'host', m = isHost ? per.host : data(id), {r = {}, type, dist, icon, locked, note} = items.get(id) || {};
       if (isHost && !m) continue;
       const label = (V.buildings.find(x => x.id === id) || {}).label || id;
       const row = el('div', {class: `neighbour-row${isHost ? ' is-host' : ''}${isHost || on(id) ? '' : ' off'}`, 'data-partner': id}, list);
@@ -347,6 +348,7 @@
         el('strong', {class: 'partner-text', text: `${type} · ${dist} · ${m ? `${fmt(m.used_kwh)}${S} kWh of solar used a year · saves ${saves} a year` : "not in this route's community"}`}, c);
         const plot = PLOT_ID.exec(id);
         if (plot) el('small', {class: 'plot-id', text: `Plot ${plot[0]}`}, c);
+        if (note) el('small', {class: 'kind-note', text: note}, c);
         row.title = partnerDetail(r, m, C, on(id), S);
       }
       const bar = el('div', {class: 'share-bar', role: 'img'}, c);
@@ -413,6 +415,7 @@
       add('host', ICONS.of(current.b.kind), 'Host').classList.add('is-host');
       for (const x of items) {
         const row = add(x.id, x.icon, `${x.word} · ${x.dist}`);
+        if (x.note) el('small', {class: 'kind-note', text: x.note}, row.querySelector('span'));
         if (!x.toggle || wired) continue;
         const t = el('button', {type: 'button', class: 'switch small', role: 'switch', 'data-partner-toggle': x.id, 'aria-label': `${x.word}, ${x.dist}: in the community`}, row);
         t.disabled = x.locked;
