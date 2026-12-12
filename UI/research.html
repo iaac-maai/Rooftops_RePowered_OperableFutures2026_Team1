@@ -292,11 +292,12 @@
       </section>
       <section id="synthetic-replay" data-rail="neighbours">
         <span class="eyebrow">4 - Sharing options · A160 (Almogàvers 160)</span>
-        <h2>Could nearby buildings use the surplus?</h2>
-        <p class="lede">Compare the host using solar alone with a proposed sharing group.</p>
-        <div class="research-caution"><strong>Repeated-year demonstration · not a real-world prediction</strong><p>The evaluation year repeats the planning year's synthetic demand and solar. It tests the workflow, not prediction accuracy. These figures are not an investment recommendation or an agreement.</p></div>
+        <h2>A160: does sharing still help when demand changes?</h2>
+        <p class="lede">Compare A160 (Almogàvers 160) using its solar alone with a proposed sharing group, under low, base and high demand.</p>
+        <div class="research-caution"><strong>Repeated-year demonstration · not a real-world prediction</strong>
+          <details class="model-details"><summary>Why this is a demonstration, not a prediction</summary><p>The evaluation year repeats the planning year's synthetic demand and solar. It tests the workflow, not prediction accuracy. These figures are not an investment recommendation or an agreement.</p></details></div>
         <div class="card experiment-card">
-          <div class="experiment-heading"><div><span class="experiment-kicker">A160 / RESEARCH ONLY</span><h3>How does demand change the picture?</h3></div><span class="experiment-badge">SYNTHETIC</span></div>
+          <div class="experiment-heading"><div><span class="experiment-kicker">A160 (ALMOGÀVERS 160) / RESEARCH ONLY</span><h3>Host alone vs. sharing, by demand scenario</h3></div><span class="experiment-badge">SYNTHETIC</span></div>
           <div class="seg experiment-options" role="group" aria-label="Synthetic demand scenario" id="experiment-options"></div>
           <div id="experiment-status" class="note" role="status" aria-live="polite">Loading the research experiment…</div>
           <div id="experiment-results" hidden>
@@ -306,7 +307,8 @@
               <div><span>Solar used with sharing</span><strong id="experiment-sharing"></strong><small>kWh · evaluation year</small></div>
               <div><span>Change in solar used</span><strong id="experiment-change"></strong><small>kWh · compared with host-only</small></div>
             </div>
-            <p class="experiment-explain">The group and fixed shares are chosen using the planning year, then applied to the repeated evaluation year. The host-only option remains available, including when sharing uses less solar.</p>
+            <p class="experiment-explain">The group is chosen on a planning year and tested on an evaluation year.</p>
+            <details class="model-details"><summary>How the group and the fixed shares are chosen</summary><p>The group and fixed shares are chosen using the planning year, then applied to the repeated evaluation year. The host-only option remains available, including when sharing uses less solar.</p></details>
             <details class="experiment-details"><summary>Explore the hypothetical financial comparison</summary>
               <p id="experiment-assumptions"></p>
               <div class="experiment-finance"><div><span>Host-only NPV</span><strong id="experiment-host-npv"></strong></div><div><span>Fixed-sharing NPV</span><strong id="experiment-sharing-npv"></strong></div></div>
@@ -314,7 +316,7 @@
             </details>
           </div>
         </div>
-        <p class="experiment-source">Illustrative A160 scenario using synthetic demand and modelled solar. <a href="data/research_experiment.json">View scenario data and assumptions</a>.</p>
+        <p class="experiment-source">Illustrative A160 (Almogàvers 160) scenario using synthetic demand and modelled solar. <a href="data/research_experiment.json">View scenario data and assumptions</a>.</p>
       </section>
 
       <section id="prices">
