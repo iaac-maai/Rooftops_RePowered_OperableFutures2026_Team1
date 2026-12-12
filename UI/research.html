@@ -86,6 +86,35 @@
           <li><span class="pipe-n" aria-hidden="true">9</span><b>Website</b><span class="pipe-d">Every number with its source</span><code class="pipe-f">step09_publish_report</code></li>
           </ol>
           <p class="small"><span class="pipe-ai">AI</span> marks a step where trained models were built and tested. Every other step is a calculation with stated rules.</p>
+          <details class="model-details arch-details"><summary>How the program is built (system architecture)</summary>
+            <div class="arch" role="img" aria-label="System architecture: open data sources feed the Python pipeline, which writes data files that the website reads">
+              <div class="arch-col arch-src"><h4>Open data sources</h4><ul>
+                <li><b>Catastro</b> outlines, building parts, floors, use</li>
+                <li><b>ICGC</b> LiDAR + orthophoto</li>
+                <li><b>PVGIS</b> hourly solar</li>
+                <li><b>REE REData</b> PVPC prices</li>
+                <li><b>GoiEner</b> hourly meter shapes</li>
+                <li><b>Barcelona</b> municipal building consumption 2008-2018</li>
+                <li><b>OpenStreetMap</b> Nominatim (address fallback)</li>
+              </ul></div>
+              <div class="arch-arrow" aria-hidden="true"></div>
+              <div class="arch-col arch-pipe"><h4>Python pipeline <code>Pipeline/</code></h4><ol>
+                <li>01 Choose a building</li><li>02 Roof potential</li><li>03 Solar output</li><li>04 Energy to spare</li>
+                <li>05 Building demand <span class="pipe-ai">AI</span></li><li>06 Prices</li><li>07 Sharing partners</li><li>08 Investment</li><li>09 Website</li>
+              </ol><p class="arch-run">runner: <code>run_all_properties.py</code></p></div>
+              <div class="arch-arrow" aria-hidden="true"></div>
+              <div class="arch-col arch-data"><h4>Data files <code>UI/data/</code></h4><ul>
+                <li><code>buildings.json</code></li><li><code>&lt;id&gt;_owner.json</code></li><li><code>&lt;id&gt;_case.json</code></li><li><code>site_data.json</code></li><li><code>cep9_sharing.geojson</code></li>
+              </ul></div>
+              <div class="arch-arrow" aria-hidden="true"></div>
+              <div class="arch-col arch-web"><h4>Website <code>UI/</code></h4><ul>
+                <li><code>index.html</code> + <code>owner.js</code>: owner tool (Roof potential, Energy to spare, Sharing, Investment)</li>
+                <li><code>research.html</code> + <code>app.js</code>: this Research tab</li>
+                <li>Published by GitHub Pages (<code>.github/workflows/pages.yml</code>) on every push to main</li>
+              </ul></div>
+            </div>
+            <p class="small">Data flows left to right; the website only reads the files in UI/data/, it never calls the sources directly.</p>
+          </details>
         </div>
         <div id="warnings"></div>
         <p class="eyebrow">Institut Quatre Cantons (CEP9): the real plant in a year</p>
