@@ -815,7 +815,7 @@
 
   const BCOL = ["--s1", "--s2", "--s3", "--s7"];
   function neighbours(D) {
-    $("nb-eyebrow").textContent = "Potential nearby users";
+    $("nb-eyebrow").textContent = "4 - Sharing options · Institut Quatre Cantons (CEP9)";
     $("nb-lede").textContent = "Compare nearby building demand with solar the host does not use. Locations and demand are estimates, not confirmed participants.";
     const B = D.buildings;
     const colors = B.map((_, i) => css(BCOL[i] || "--ink-3"));
