@@ -838,46 +838,21 @@
     draw();
   }
 
-  function hourlyComparison(D) {
-    const days = D.days || {};
-    const keys = Object.keys(days).filter((k) => Array.isArray(days[k].solar) && Array.isArray(days[k].use_host));
-    const picker = $("production-daypick");
-    if (!picker || !keys.length) return;
-    let active = keys[0];
-    picker.replaceChildren();
-    const buttons = keys.map((key) => {
-      const b = el("button", { type: "button", "aria-pressed": String(key === active), text: key.replaceAll("_", " ") }, picker);
-      b.addEventListener("click", () => {
-        active = key;
-        buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(keys[i] === active)));
-        draw();
-      });
-      return b;
-    });
-    function draw() {
-      const day = days[active];
-      const solar = day.solar.slice(0, 24).map(Number);
-      const demand = day.use_host.slice(0, 24).map(Number);
-      const max = niceMax(Math.max(0, ...solar, ...demand));
-      const f = frame($("production-demand-chart"), 730, 300, { l: 58, r: 12, t: 28, b: 42 });
-      f.svg.setAttribute("aria-label", `Hourly solar production and building demand for ${day.date || active}`);
-      yAxis(f, max, 4, (v) => fmt(v), "kWh per hour");
-      hourAxis(f, 24);
-      const solarColor = css("--accent");
-      const demandColor = css("--ink-2");
-      el("path", { d: linePath(solar, f, max, 24), fill: "none", stroke: solarColor, "stroke-width": 3 }, f.svg);
-      el("path", { d: linePath(demand, f, max, 24), fill: "none", stroke: demandColor, "stroke-width": 3 }, f.svg);
-      crosshair(f, 24, (h) => `${day.date || active} · ${String(h).padStart(2, "0")}:00`, (h) => [
-        { label: "Solar production", value: `${fmt(solar[h], 1)} kWh`, color: solarColor },
-        { label: "Building demand", value: `${fmt(demand[h], 1)} kWh`, color: demandColor },
-      ]);
-      legend($("production-demand-legend"), [
-        { label: "Solar production", color: solarColor, line: true },
-        { label: "Building demand", color: demandColor, line: true },
-      ]);
-      $("production-demand-note").textContent = "Example day: " + (day.date || active) + ". Solar and building demand are estimated for this scenario, not measured at the building.";
-    }
-    draw();
+  // CEP9's hourly file, the one the owner tabs read (data/hourly/cep9.json): loaded once for the day charts below
+  let cep9Hourly = null;
+  const hourlyCep9 = () => (cep9Hourly = cep9Hourly || fetch("data/hourly/cep9.json").then((r) => { if (!r.ok) throw new Error("hourly/cep9.json"); return r.json(); }));
+  const failNote = (id) => () => { const n = $(id); if (n) n.textContent = "The hourly data (data/hourly/cep9.json) could not be loaded."; };
+
+  // 12 Dec 2026: the Energy to spare tab's day chart (hourly-charts.js), always Institut Quatre Cantons (CEP9), the real
+  // plant: Production, Host consumption and the shaded Spare solar, on its three days (open weekday, closed weekend
+  // day, August weekday)
+  function hourlyComparison() {
+    if (!window.HourlyCharts) return;
+    hourlyCep9().then((H) => {
+      const scen = H.scenarios.includes("base") ? "base" : H.scenarios[0];
+      HourlyCharts.drawDay({ section: "production-card", options: "production-daypick", chart: "production-demand-chart",
+        legend: "production-demand-legend", note: "production-demand-note" }, "research-cep9", HourlyCharts.spareDaySource(H, scen, H.layout));
+    }).catch(failNote("production-demand-note"));
   }
 
   function surplus(D) {

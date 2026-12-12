@@ -238,13 +238,14 @@
           <p class="note" id="heat-sentence"></p>
           <p class="small" id="heat-total"></p>
         </div>
-        <div class="card">
-          <div class="card-head"><h3>Solar production vs. building demand</h3><span class="chip" data-kind="modelled">hourly · illustrative days</span></div>
-          <p class="note">Choose a typical day to compare simulated solar with estimated building use. These are not meter readings.</p>
-          <div class="seg" id="production-daypick" role="group" aria-label="Representative day"></div>
-          <div id="production-demand-chart"></div>
-          <div class="legend" id="production-demand-legend"></div>
-          <p class="small" id="production-demand-note"></p>
+        <div class="card" id="production-card">
+          <div class="card-head"><div><span class="eyebrow">Institut Quatre Cantons (CEP9)</span><h3>Solar production vs. building demand</h3></div><span class="chip" data-kind="modelled">modelled · hourly, average days</span></div>
+          <p class="note">The same day chart as the Energy to spare tab: the real plant's solar against the school's own use.</p>
+          <div class="seg profile-day-options" id="production-daypick" role="group" aria-label="Representative day"></div>
+          <div id="production-demand-chart" class="profile-chart"></div>
+          <div class="profile-legend" id="production-demand-legend"></div>
+          <p class="profile-note" id="production-demand-note"></p>
+          <p class="small">CEP9's solar is modelled (PVGIS, real 108 panels). The school's use is estimated from Barcelona's 2018 averages for this building type, not from its meter.</p>
         </div>
       </section>
 
@@ -485,6 +486,7 @@
 <div class="tip" id="tip" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="option-labels.js"></script>
+<script src="hourly-charts.js"></script>
 <script src="app.js"></script>
 <script src="latest-host-runs.js"></script>
 <script src="research-experiment.js"></script>

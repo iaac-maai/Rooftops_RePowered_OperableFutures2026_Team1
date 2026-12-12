@@ -585,5 +585,8 @@
       .catch(() => { if (mine === token) renderDay(b, opts, null); });
   }
 
-  window.HourlyCharts = {render, renderSpare, show: setOpen, localGrid, close: () => setOpen(false), layoutPicker};
+  // 12 Dec 2026: the day chart's pieces are also used by the Research page (research.html, app.js), so its CEP9 day
+  // chart is the Energy to spare tab's chart: drawDay(ui, key, src), spareDaySource(D, scenario, layout), LINES
+  window.HourlyCharts = {render, renderSpare, show: setOpen, localGrid, close: () => setOpen(false), layoutPicker,
+    drawDay, dayChart, spareDaySource, LINES};
 })();
