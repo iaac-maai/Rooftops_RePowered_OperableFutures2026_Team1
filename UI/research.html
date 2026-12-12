@@ -72,13 +72,21 @@
         <span class="eyebrow">0 - Overview</span>
         <h2>Start with the roof. Finish with a clear choice.</h2>
         <p class="lede">We estimate how much solar fits, when the building can use it, whether neighbours could use the surplus, and how the main investment options compare. The owner remains the decision-maker.</p>
-        <ol class="how" id="how-steps">
-          <li><b>Choose a building</b><span>Explore the studied Barcelona cases</span></li>
-          <li><b>Check the roof</b><span>Compare panel layouts and solar output</span></li>
-          <li><b>See the energy match</b><span>Find when solar is left over</span></li>
-          <li><b>Explore sharing</b><span>Compare nearby buildings that could use it</span></li>
-          <li><b>Compare investment</b><span>Review costs, return and uncertainty</span></li>
-        </ol>
+        <div class="card pipeline-card">
+          <div class="card-head"><h3>The pipeline, from roof to decision</h3><span class="small">nine steps in <code>Pipeline/</code>, run in this order</span></div>
+          <ol class="pipeline" id="pipeline" aria-label="The nine pipeline steps">
+          <li><span class="pipe-n" aria-hidden="true">1</span><b>Choose a building</b><span class="pipe-d">Catastro outline + ICGC LiDAR</span><code class="pipe-f">step01_select_host</code></li>
+          <li><span class="pipe-n" aria-hidden="true">2</span><b>Roof potential</b><span class="pipe-d">Panel layout on the roof</span><code class="pipe-f">step02_pv_capacity</code></li>
+          <li><span class="pipe-n" aria-hidden="true">3</span><b>Solar output</b><span class="pipe-d">PVGIS hour by hour, LiDAR shade</span><code class="pipe-f">step03_simulate_generation</code></li>
+          <li><span class="pipe-n" aria-hidden="true">4</span><b>Energy to spare</b><span class="pipe-d">Production minus host use, every hour</span><code class="pipe-f">step04_read_host_demand</code></li>
+          <li><span class="pipe-n" aria-hidden="true">5</span><b>Building demand <span class="pipe-ai" title="Trained models (gradient boosting) were built and tested in this step; the active demand shape is the GoiEner type average">AI</span></b><span class="pipe-d">Barcelona averages + GoiEner hourly shapes</span><code class="pipe-f">step05_forecast_demand</code></li>
+          <li><span class="pipe-n" aria-hidden="true">6</span><b>Prices</b><span class="pipe-d">REE PVPC, hour by hour</span><code class="pipe-f">step06_prices_and_battery</code></li>
+          <li><span class="pipe-n" aria-hidden="true">7</span><b>Sharing partners</b><span class="pipe-d">Neighbours within 100 m, hourly coefficients</span><code class="pipe-f">step07_share_energy</code></li>
+          <li><span class="pipe-n" aria-hidden="true">8</span><b>Investment</b><span class="pipe-d">25-year NPV, options A and B</span><code class="pipe-f">step08_compare_investment</code></li>
+          <li><span class="pipe-n" aria-hidden="true">9</span><b>Website</b><span class="pipe-d">Every number with its source</span><code class="pipe-f">step09_publish_report</code></li>
+          </ol>
+          <p class="small"><span class="pipe-ai">AI</span> marks a step where trained models were built and tested. Every other step is a calculation with stated rules.</p>
+        </div>
         <div id="warnings"></div>
         <div class="stats" id="hero-stats"></div>
         <div class="card">
