@@ -49,7 +49,7 @@
       <li><a href="#property"><span>1</span>Choose a building</a></li>
       <li><a href="#roof"><span>2</span>Roof potential</a></li>
       <li><a href="#surplus"><span>3</span>Energy match</a></li>
-      <li><a href="#neighbours"><span>4</span>Sharing options</a></li>
+      <li><a href="#neighbours"><span>4</span>How is energy shared with neighbours</a></li>
       <li><a href="#prices"><span>5</span>Investment</a></li>
       <li><a href="#ai-models"><span>6</span>Evidence and tests</a></li>
       <li><a href="#sources"><span>7</span>Sources</a></li>
@@ -293,12 +293,12 @@
 
 
       <section id="neighbours">
-        <span class="eyebrow" id="nb-eyebrow">4 - Sharing options</span>
-        <h2>See the potential sharing community</h2>
+        <span class="eyebrow" id="nb-eyebrow">4 - How is energy shared with neighbours</span>
+        <h2>How is energy shared with neighbours</h2>
         <p class="lede" id="nb-lede"></p>
         <div class="card">
           <div class="card-head">
-            <div><span class="eyebrow">4 - Sharing options · Institut Quatre Cantons (CEP9)</span><h3>Institut Quatre Cantons (CEP9): solar and members' use across a day</h3></div>
+            <div><span class="eyebrow">4 - How is energy shared with neighbours · Institut Quatre Cantons (CEP9)</span><h3>Institut Quatre Cantons (CEP9): solar and members' use across a day</h3></div>
             <div class="seg" role="group" aria-label="Representative day" id="memberday"></div>
           </div>
           <div id="profiles"></div>
@@ -307,16 +307,15 @@
         </div>
         <div class="card" id="match-card" hidden>
           <div class="card-head">
-            <div><span class="eyebrow">4 - Sharing options · Institut Quatre Cantons (CEP9)</span><h3>Which neighbours should share? Institut Quatre Cantons (CEP9)</h3></div>
+            <div><span class="eyebrow">4 - How is energy shared with neighbours · Institut Quatre Cantons (CEP9)</span><h3>Institut Quatre Cantons (CEP9): how the solar reaches its 5 members</h3></div>
             <div class="seg" role="group" aria-label="How the solar is shared" id="matchmode"></div>
           </div>
-          <p class="note">How much of the roof's solar each group of nearby buildings would use. Switch the route to see how the best group changes.</p>
-          <details class="model-details"><summary>How are groups selected?</summary><p class="note" id="match-what"></p></details>
+          <p class="note">Actual = what CEP9 does today. The two modelled routes keep the same 5 members and change only how the solar is split.</p>
+          <p class="small" id="match-what"></p>
           <div class="stats" id="match-stats"></div>
-          <div class="comparison-plot" id="match-comparison" role="group" aria-label="Solar used by the host, shared nearby and still to the grid, for the host alone and the best groups"></div>
+          <div id="match-shares"></div>
+          <div class="comparison-plot" id="match-comparison" role="group" aria-label="Solar each CEP9 member uses and what goes to the grid"></div>
           <div class="legend" id="match-legend"></div>
-          <details class="model-details"><summary>What each building adds</summary><div class="table-wrap"><table id="match-adds"></table></div></details>
-          <details class="model-details"><summary>View exact group comparison values</summary><div class="table-wrap"><table id="match-table"></table></div></details>
           <p class="small" id="match-note"></p>
         </div>
         <div class="grid2">
@@ -333,7 +332,7 @@
         </div>
       </section>
       <section id="synthetic-replay" data-rail="neighbours">
-        <span class="eyebrow">4 - Sharing options · A160 (Almogàvers 160)</span>
+        <span class="eyebrow">4 - How is energy shared with neighbours · A160 (Almogàvers 160)</span>
         <h2>A160: does sharing still help when demand changes?</h2>
         <p class="lede">Compare A160 (Almogàvers 160) using its solar alone with a proposed sharing group, under low, base and high demand.</p>
         <div class="research-caution"><strong>Repeated-year demonstration · not a real-world prediction</strong>

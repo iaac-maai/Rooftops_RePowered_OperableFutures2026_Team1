@@ -413,79 +413,88 @@
     draw(cases.find((c) => c.case === "cep9") || cases[0]);
   }
 
-  // 12 Dec 2026: "Which neighbours should share?" for Institut Quatre Cantons (CEP9), with the Sharing tab's words and
-  // colours: Solar used by the host (Host consumption #438766), Shared nearby (#df8055), Still to the grid (#9aa49d),
-  // Owner earns. Route names as on the owner page (owner.js CONN). At most 5 groups, each labelled with its partners.
-  const ROUTE = { legal_hourly: "Legal, hourly coefficients", legal: "Legal, fixed", legal_fee0: "Legal, fixed", wired: "Own cables" };
+  // 12 Dec 2026 part 2: "How is energy shared with neighbours": CEP9's real community, the same 5 members every time.
+  // Actual = CEP9's fixed split (D.agreed, roi.legal_fee0); Modelled = own cables (D.sharing.typical.without, roi.wired)
+  // and hourly coefficients (D.agreed_hourly, roi.legal_hourly). Colours as on the Sharing tab. D.match stays in the data
+  // file (step 07 candidate groups) but is no longer shown.
+  const ROUTE = { legal_hourly: "Legal, hourly coefficients", legal: "Legal, fixed", legal_fee0: "Legal, fixed", wired: "Own cables" };   // owner.js CONN
   const SHARE_COL = { host: "#438766", shared: "#df8055", grid: "#9aa49d" };
+  const MEMBER_ORDER = ["host", "maria_espinalt", "can_felipa", "bombers_llevant", "homes_30"];
   function match(D) {
-    const M = D.match || {};
-    const modes = Object.keys(M);
-    if (!modes.length) return;
+    const W = D.sharing && D.sharing.typical && D.sharing.typical.without;
+    const yr1 = (run) => { const o = D.roi && D.roi[run] && D.roi[run].options && D.roi[run].options.B; return o && o.cash_in ? o.cash_in[0] : null; };
+    const MODES = [
+      D.agreed && { key: "actual", label: "Actual · fixed shares", kind: "reported", run: "legal_fee0", G: D.agreed.generated_kwh, used: D.agreed.used_kwh, grid: D.agreed.to_grid_kwh,
+        per: (id) => { const x = (D.agreed.per_building || {})[id]; return x && { used: x.used_kwh, grid: x.to_grid_kwh, share: x.share }; },
+        what: `CEP9's real fixed shares, the same every hour [CEP9, email from the CEP9 chair, 27 Nov 2026]. The kWh each member uses under them are modelled (step 08 agreed_shares, building use estimated).` },
+      W && { key: "wired", label: "Modelled · own cables", kind: "modelled", run: "wired", G: W.generated_kwh, used: W.used_by_buildings_kwh, grid: W.wasted_kwh,
+        per: (id) => { const x = (W.per_building || {})[id]; return x && { used: (x.from_roof_kwh || 0) + (x.from_battery_kwh || 0), grid: null }; },
+        what: `Same 5 members joined by their own cables; the split follows use every hour (${(D.roi.wired || {}).sharing_allocation_method || "dynamic_wired_dispatch"}).` +
+          (D.roi.wired && D.roi.wired.cable_m != null ? ` Cable length ${fmt(D.roi.wired.cable_m)} m: ${D.roi.wired.cable_m_source}.` : "") },
+      D.agreed_hourly && { key: "hourly", label: "Modelled · hourly coefficients", kind: "modelled", run: "legal_hourly", G: D.agreed_hourly.generated_kwh, used: D.agreed_hourly.used_kwh, grid: D.agreed_hourly.to_grid_kwh,
+        per: (id) => { const x = (D.agreed_hourly.per_building || {})[id]; return x && { used: x.used_kwh, grid: x.excess_kwh, share: x.share }; },
+        what: `Same 5 members with hourly coefficients set in advance (${D.agreed_hourly.allocation_method}, allowed by RD 244/2019 + Orden TED/1247/2021). ${D.agreed_hourly.shares_source || ""}` },
+    ].filter(Boolean);
+    if (!MODES.length) return;
     $("match-card").hidden = false;
-    const state = { mode: modes.includes("legal") ? "legal" : modes[0] };
+    let mode = MODES[0];
     const seg = $("matchmode");
     seg.replaceChildren();
-    for (const m of modes) {
-      const b = el("button", { type: "button", "aria-pressed": String(m === state.mode), text: ROUTE[m] || m }, seg);
-      b.addEventListener("click", () => { state.mode = m; for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); draw(); });
+    for (const m of MODES) {
+      const b = el("button", { type: "button", "aria-pressed": String(m === mode) }, seg);
+      b.appendChild(document.createTextNode(m.label + " "));
+      el("span", { class: "chip", "data-kind": m.kind, text: m.kind }, b);
+      b.addEventListener("click", () => { mode = m; for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); draw(); });
     }
+    const nm = (id) => (id === "host" ? PROJECT.cep9 + " (host)" : (MEMBER[id] || {}).name || id);
     function draw() {
-      const R = M[state.mode], b = R.best, a = R.host_alone, G = R.generated_kwh;
-      const nm = (id) => (MEMBER[id] && MEMBER[id].name) || ((R.candidates.find((x) => x.building_id === id) || {}).name) || id;
-      const hostUsed = a.used_kwh, split = (g) => ({ host: hostUsed, shared: Math.max(0, g.used_kwh - hostUsed), grid: g.to_grid_kwh });
-      $("match-what").textContent = `Step 07, one optimiser: ${R.what}. Reach used here: ${fmt(R.reach_m)} m. ${fmt(R.candidates.length)} buildings were in reach; ${fmt(R.tried)} groups of them were tried${R.exhaustive ? " (every possible group)" : " (local search)"}. The winner wastes the least solar, then earns the owner the most. A building only counts if it adds at least ${fmt(R.min_gain_kwh)} kWh a year, and a group has at most ${R.max_guests} guests. Solar made in this run: ${fmt(G)} kWh a year.`;
+      const m = mode, G = m.G, host = m.per("host"), hostUsed = host ? host.used : null;
+      $("match-what").textContent = m.what;
       const st = $("match-stats");
       st.replaceChildren();
-      const sp = split(b);
-      for (const [l, v, u, col] of [["Solar used by the host", fmt(sp.host), `kWh · ${pct(sp.host / G)} of production`, SHARE_COL.host],
-        ["Shared nearby", fmt(sp.shared), `kWh · ${pct(sp.shared / G)} of production`, SHARE_COL.shared],
-        ["Still to the grid", fmt(sp.grid), `kWh · ${pct(sp.grid / G)} of production`, SHARE_COL.grid],
-        ["Owner earns", "€" + fmt(b.owner_eur), "a year", ""]]) {
+      const owner = yr1(m.run);
+      const src = { kind: "modelled", src: m.run === "legal_fee0" ? "agreed, roi.legal_fee0" : m.run === "wired" ? "sharing, roi.wired" : "agreed_hourly, roi.legal_hourly" };
+      for (const [l, v, u, col] of [["Solar used by the host", hostUsed, `kWh · ${hostUsed != null ? pct(hostUsed / G) : "—"} of production`, SHARE_COL.host],
+        ["Shared nearby", hostUsed != null ? m.used - hostUsed : null, `kWh · ${hostUsed != null ? pct((m.used - hostUsed) / G) : "—"} of production`, SHARE_COL.shared],
+        ["Still to the grid", m.grid, `kWh · ${pct(m.grid / G)} of production`, SHARE_COL.grid]]) {
         const s2 = el("div", { class: "stat" }, st);
-        if (col) s2.style.borderTopColor = col;
+        s2.style.borderTopColor = col;
         el("span", { class: "label", text: l }, s2);
-        const vv = el("span", { class: "value", text: v }, s2);
-        el("small", { text: " " + u }, vv);
-        s2.appendChild(chip({ kind: "modelled", src: "steps 07-08", note: "optimise.py" }));
+        const vv = el("span", { class: "value", text: v != null ? fmt(v) : "—" }, s2);
+        el("small", { text: " " + (v != null ? u : "not modelled") }, vv);
+        s2.appendChild(chip(src));
       }
-      // one bar per group, split into the three parts of production
-      const rows = [{ buildings: [], ...a }, ...R.top.slice(0, 5)];
-      const host = $("match-comparison");
-      host.replaceChildren();
-      rows.forEach((g, i) => {
-        const line = el("div", { class: "comparison-row stacked" + (i === 1 ? " pick" : "") }, host);
-        el("span", { class: "comparison-label", text: i === 0 ? "Host alone" : g.buildings.map(nm).join(" + ") }, line);
+      const s3 = el("div", { class: "stat" }, st);
+      el("span", { class: "label", text: "Owner earns" }, s3);
+      const v3 = el("span", { class: "value", text: owner != null ? "€" + fmt(owner) : "—" }, s3);
+      el("small", { text: owner != null ? " a year (option B, year 1)" : " not modelled" }, v3);
+      s3.appendChild(chip({ kind: "modelled", src: "roi." + m.run, note: "options.B.cash_in[0]" }));
+      // CEP9's fixed shares (Actual only)
+      const sh = $("match-shares");
+      sh.replaceChildren();
+      if (m.key === "actual") {
+        const wrap = el("div", { class: "table-wrap" }, sh), t = el("table", { class: "shares-table" }, wrap);
+        const hr = el("tr", {}, el("thead", {}, t));
+        el("th", { text: "Member" }, hr); const th = el("th", { class: "n" }, hr); th.append("Fixed share, every hour "); el("span", { class: "chip", "data-kind": "reported", text: "reported" }, th);
+        const tb = el("tbody", {}, t);
+        for (const id of MEMBER_ORDER) { const x = m.per(id); if (!x) continue; const r = el("tr", {}, tb); el("td", { text: nm(id) + (id === "homes_30" && D.agreed.per_building.homes_30.dwellings ? ` (${fmt(100 * x.share / D.agreed.per_building.homes_30.dwellings, 0)}% each)` : "") }, r); el("td", { class: "n", text: fmt(100 * x.share, 0) + "%" }, r); }
+      }
+      // one stacked bar per member: the kWh it uses, and what its share sends to the grid
+      const rows = MEMBER_ORDER.map((id) => ({ id, x: m.per(id) })).filter((r) => r.x);
+      const max = Math.max(1, ...rows.map((r) => r.x.used + (r.x.grid || 0)));
+      const box = $("match-comparison");
+      box.replaceChildren();
+      for (const { id, x } of rows) {
+        const line = el("div", { class: "comparison-row stacked" }, box);
+        el("span", { class: "comparison-label", text: nm(id) }, line);
         const track = el("span", { class: "comparison-track" }, line);
-        const p = split(g);
-        for (const k of ["host", "shared", "grid"]) {
-          const bar = el("i", { class: "comparison-bar", title: `${{ host: "Solar used by the host", shared: "Shared nearby", grid: "Still to the grid" }[k]}: ${fmt(p[k])} kWh` }, track);
-          bar.style.width = (p[k] / G * 100) + "%"; bar.style.background = SHARE_COL[k];
-        }
-        el("b", { class: "comparison-value", text: pct(g.used_kwh / G) + " used" }, line);
-      });
+        const used = el("i", { class: "comparison-bar", title: `${id === "host" ? "Solar used by the host" : "Shared nearby"}: ${fmt(x.used)} kWh` }, track);
+        used.style.width = (x.used / max * 100) + "%"; used.style.background = id === "host" ? SHARE_COL.host : SHARE_COL.shared;
+        if (x.grid) { const g = el("i", { class: "comparison-bar", title: `Still to the grid: ${fmt(x.grid)} kWh` }, track); g.style.width = (x.grid / max * 100) + "%"; g.style.background = SHARE_COL.grid; }
+        el("b", { class: "comparison-value", text: `${fmt(x.used)} kWh used` + (x.grid == null ? " · to grid — (not modelled)" : x.grid ? ` · ${fmt(x.grid)} to grid` : "") }, line);
+      }
       legend($("match-legend"), [{ label: "Solar used by the host", color: SHARE_COL.host }, { label: "Shared nearby", color: SHARE_COL.shared }, { label: "Still to the grid", color: SHARE_COL.grid }]);
-      const t = $("match-table");
-      t.replaceChildren();
-      const hr = el("tr", {}, el("thead", {}, t));
-      ["Group", "Solar used", "Still to the grid", "Owner €/yr", "Guests save €/yr"].forEach((h, i) => el("th", { text: h, class: i ? "n" : "" }, hr));
-      const tb = el("tbody", {}, t);
-      rows.forEach((g, i) => {
-        const r = el("tr", { class: i === 1 ? "pick" : "" }, tb);
-        el("td", { text: i === 0 ? "Host alone" : g.buildings.map(nm).join(" + ") }, r);
-        el("td", { class: "n", text: pct(g.used_share) }, r);
-        el("td", { class: "n", text: fmt(g.to_grid_kwh) + " kWh" }, r);
-        el("td", { class: "n", text: "€" + fmt(g.owner_eur) }, r);
-        el("td", { class: "n", text: i === 0 ? "–" : "€" + fmt(g.guests_save_eur) }, r);
-      });
-      const ad = $("match-adds");
-      ad.replaceChildren();
-      const ah = el("tr", {}, el("thead", {}, ad));
-      for (const h of ["Building in the best group", "Adds, kWh a year"]) el("th", { text: h, class: h.startsWith("Adds") ? "n" : "" }, ah);
-      const ab = el("tbody", {}, ad);
-      for (const m of b.marginal) { const r = el("tr", {}, ab); el("td", { text: nm(m.building) }, r); el("td", { class: "n", text: fmt(m.adds_kwh) }, r); }
-      $("match-note").textContent = "Building use is an estimate, not meters. " +
-        (state.mode === "legal" ? "Fixed shares here are our simple rule (use in sunny hours), not CEP9's real 30/13/13/14/30 split." : "Own cables: the split can change every hour to follow use.");
+      $("match-note").textContent = "Building use is an estimate, not meter data.";
     }
     draw();
   }
@@ -970,7 +979,7 @@
   // its map colour (MEMBER).
   const HOST_LINE = "#438766", SOLAR = "#d5a532";
   function neighbours(D) {
-    $("nb-eyebrow").textContent = "4 - Sharing options · Institut Quatre Cantons (CEP9)";
+    $("nb-eyebrow").textContent = "4 - How is energy shared with neighbours · Institut Quatre Cantons (CEP9)";
     $("nb-lede").textContent = "Compare the members' hourly use with the solar of the real plant. Demand is estimated, not metered; the members are CEP9's real members.";
     const B = D.buildings;
     const labelOf = (b) => (b.id === "host" ? PROJECT.cep9 + " (host)" : (MEMBER[b.id] || {}).name || b.label);

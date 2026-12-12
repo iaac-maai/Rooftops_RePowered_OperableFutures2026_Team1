@@ -124,3 +124,5 @@ body{font-size:16px;line-height:1.65}h1,h2{font-weight:400;letter-spacing:-.025e
 .project-box{border:1px solid var(--rule);border-radius:9px;padding:14px 16px;background:#f7faf6}
 .project-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.project-box h4{margin:0;font-size:1rem;color:#173e34}
 .project-box p{margin:6px 0 0;font-size:.88rem;line-height:1.5}@media(max-width:700px){.projects-duo{grid-template-columns:1fr}}
+/* 12 Dec 2026 part 2: the three sharing buttons wrap on phones instead of running off the card */
+@media(max-width:700px){#matchmode{flex-wrap:wrap;width:100%;max-width:100%}#matchmode button{flex:1 1 100%}}
