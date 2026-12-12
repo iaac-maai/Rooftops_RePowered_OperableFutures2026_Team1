@@ -19,14 +19,6 @@
     },
     {
       "chip": "Check",
-      "text": "Sources: ICGC Territorial LiDAR has no link in SOURCES.md, so key source 7 is shown without one; and the sources on this page (8 Dec export) miss three newer SOURCES.md rows (fire station outline 1,222.1 m², neighbour floor area per Catastro building part, neighbour offices EMAS 79/97/115 kWh/m²).",
-      "where": "Project Notes/references/SOURCES.md; UI/data/site_data.json sources (written by step 09 export, not rerun).",
-      "next": "Next: team to confirm which is right.",
-      "review": true,
-      "date": "12 Dec 2026"
-    },
-    {
-      "chip": "Check",
       "text": "The \"five public roofs\" card says \"LATEST MODEL RUN · 3 DEC 2026\", but it reads the current case files, rerun on 11 Dec 2026.",
       "where": "UI/research.html latest-host-runs card eyebrow; UI/data/<id>_case.json (PR #21, 11 Dec 2026).",
       "next": "Next: team to confirm which is right.",
