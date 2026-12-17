@@ -73,7 +73,6 @@ Research evidence and official software documentation. Local synthetic source fi
 - **[69] PVGIS A160 provenance manifest** — https://github.com/SindhujaDavuluri/rooftops_repowered_v2/blob/main/reports/pvgis/A160/hypothetical_acquisition.json
 - **[70] Community/UI source contracts** — https://github.com/SindhujaDavuluri/rooftops_repowered_v2/blob/main/ui/API.md
 - **[71] A160 synthetic source files – companion ZIP** — Companion project artifact only; not yet uploaded to GitHub
-- **[72] Latest uploaded VS Code handover – companion file** — Companion project artifact only; not yet uploaded to GitHub
-- **[73] V2 rooftop test report** — https://github.com/SindhujaDavuluri/rooftops_repowered_v2/blob/main/reports/roof_capacity/A160/verification.json
-- **[74] V2 simulation train procedure** — https://github.com/SindhujaDavuluri/rooftops_repowered_v2/blob/main/pipeline/step_05_simulation_surrogate/README.md
-- **[75] V2 sharing gate code** — https://github.com/SindhujaDavuluri/rooftops_repowered_v2/blob/main/pipeline/case_study.py
+- **[72] V2 rooftop test report** — https://github.com/SindhujaDavuluri/rooftops_repowered_v2/blob/main/reports/roof_capacity/A160/verification.json
+- **[73] V2 simulation train procedure** — https://github.com/SindhujaDavuluri/rooftops_repowered_v2/blob/main/pipeline/step_05_simulation_surrogate/README.md
+- **[74] V2 sharing gate code** — https://github.com/SindhujaDavuluri/rooftops_repowered_v2/blob/main/pipeline/case_study.py

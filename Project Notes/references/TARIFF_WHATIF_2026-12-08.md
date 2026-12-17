@@ -1,3 +1,7 @@
+# Tariff what-if comparison — 8 December 2026 snapshot
+
+Historical modelled scenarios for the eight worked examples. Values are outputs of the tariff comparison, not measured bills or investment recommendations. The source demand and solar profiles are synthetic or modelled; assumptions are recorded below.
+
 | Building (default run) | VAT | Tariff | Mean price EUR/kWh | Energy bill without solar EUR/yr | Power term EUR/yr | Own-use savings EUR/yr | NPV EUR (option) | Discounted payback | NPV vs PVPC | NPV ratio estimate -> hourly (B, C, B+C) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | CEP9 (Institut Quatre Cantons) (`cep9_legal_fee0`) | pays 21% | PVPC 2.0TD price | 0.182 | 19,750 | not modelled | 2,641 | 38,132 (B) | 10 y | - | - |

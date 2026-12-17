@@ -1,4 +1,4 @@
-// Map camera check (14 Dec 2026, Project Notes/ui_handover/logs/map-camera-tabs-14dec-log.md).
+// Map camera check (14 Dec 2026).
 // Opens a building on Roof potential, clicks the tabs in a fixed order and, after each one, checks that the host point
 // is inside the visible map (desktop: left of the floating card, phone: the whole map) and that Roof potential is a
 // close view (camera under 300 m). Energy to spare hides the 3D map, so there is nothing to check on it.

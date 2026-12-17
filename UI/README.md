@@ -26,8 +26,7 @@ study. The AI beta reads precomputed estimates from `data/ai_estimates.json` and
 The current website has three functional pages: `index.html` (owner view),
 `research.html` (research view) and `ai-beta.html` (AI estimate, beta). `ai-models.html` is a small compatibility
 redirect to `research.html#ai-models`. Older standalone UI prototypes are in
-[`Old Preview`](../Old%20Preview/README.md). Dated UI and tariff logs are in
-[`Project Notes/ui_handover/logs`](../Project%20Notes/ui_handover/logs/), outside the published website.
+[`Old Preview`](../Old%20Preview/README.md).
 
 From the project root, run:
 

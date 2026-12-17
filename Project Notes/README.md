@@ -1,10 +1,8 @@
 # Project notes
 
-- `handovers/` — current teammate handover.
-- `references/` — sources, methods, previous assessment reports, and integration notes.
+This directory contains supporting research material for the submission.
 
-- [`ui_handover/logs/`](ui_handover/logs/) - dated UI and tariff development logs, kept outside the published website.
+- [`references/`](references/) — sources, methods, model checks, and case-specific evidence, including the [dated tariff comparison](references/TARIFF_WHATIF_2026-12-08.md).
+- [`graphics/`](graphics/) — selected research figures and illustrations used in the README, with source paths and usage caveats.
 
-`graphics/` contains exported research figures, source paths, and usage caveats.
-
-Treat dated planning documents as snapshots. For current code and data paths, use the root README and folder-specific READMEs.
+For the current project overview and code paths, use the [root README](../README.md) and folder-specific READMEs.

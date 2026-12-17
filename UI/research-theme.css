@@ -178,7 +178,7 @@ body{font-size:16px;line-height:1.65}h1,h2{font-weight:400;letter-spacing:-.025e
   .sa-box{min-height:0}
 }
 
-/* 14 Dec 2026: phone layout fixes (Project Notes/ui_handover/logs/ux-phone-14dec-log.md) */
+/* 14 Dec 2026: phone layout fixes */
 @media(max-width:860px){
   /* 9. the step rail is one sideways-scrolling row: fade its right edge so it reads as "more this way" */
   .steps{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
