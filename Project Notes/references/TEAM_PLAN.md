@@ -1,6 +1,6 @@
 ﻿# Team plan and work update (2 Dec 2026)
 
-**Tentative plan (Google Doc, team drive; generated with Codex):**
+**Tentative plan (Google Doc, team drive):**
 https://docs.google.com/document/d/1NuF__tfc-JCplBe91tzCI3PzIlmbBrE_/edit?usp=drive_link&ouid=111962586964042662057&rtpof=true&sd=true
 
 The document is on the team's Google Drive, so opening it needs a team account. Its content is not copied here. Use it to agree on what we can realistically achieve, and stick to it.

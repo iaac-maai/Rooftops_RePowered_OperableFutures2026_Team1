@@ -2,24 +2,24 @@
 
 Decision support for rooftop solar investments and potential energy sharing in Barcelona. The tool presents eight worked examples in Poblenou (CEP9, Escola Pere IV, Escola Bogatell, P180, A160, CEM Bogatell, CEM Mar Bella and Incubadora 165), plus roof screening and an experimental AI estimate (beta) for other Barcelona addresses.
 
-**Links: Rooftops (Re)Powered**
-
-- **Website (live tool):** https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/
-  - [Owner view](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/index.html) · [Project research](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/research.html) · [AI estimate (beta)](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/ai-beta.html)
-- **Blog post (IAAC):** https://blog.iaac.net/rooftops-repowered/
+**Project links:** [Website](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/) · [Final presentation](https://rooftops-repowered-maai-finals.companionableatoll256.chatgpt.site/?v=3) · [IAAC blog](https://blog.iaac.net/rooftops-repowered/)
 
 The tool combines rooftop geometry and PV production, hourly demand scenarios, sharing options, and investment comparisons. It labels measured inputs, modelled outputs, and assumptions separately. Synthetic or modelled demand is for research only: it is not measured building consumption, proof of site eligibility, or permission to share energy.
 
-## Explore the project
+## Featured walkthrough: Escola Pere IV
 
-- [Interactive website](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/)
-- [Final pitch presentation](https://rooftops-repowered-maai-finals.companionableatoll256.chatgpt.site/?v=3)
-- [IAAC project blog](https://blog.iaac.net/rooftops-repowered/)
-- [Research and evidence](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/research.html) | [AI estimate (beta)](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/ai-beta.html)
+Escola Pere IV is a worked screening scenario, shown here to make the roof, nearby buildings, and modelled solar profile concrete. CEP9 (Institut Quatre Cantons) remains the project's actual case study. Pere IV is not part of CEP9, and the panels and demand below are modelled scenarios rather than an installed system or investment recommendation.
 
-![Owner view: roof potential and building selection](UI/design/stitch-export/owner-roof.png)
+![Escola Pere IV in the project interface, with the school selected and nearby candidate buildings shown on the map](Project%20Notes/ui_handover/screenshots/after/after-esc_pereiv-sharing-radar-end.png)
 
-*Interface preview. The current interactive tool contains the latest results and controls.*
+*The map shows candidate neighbours within the screening radius. The sharing allocation has not been run in this screenshot.*
+
+| Roof layout scenarios | Modelled hourly production and school demand |
+| --- | --- |
+| ![Two hypothetical Escola Pere IV panel layouts compared on the usable roof](Pipeline/data/pv/esc_pereiv_blocks_options.png) | ![Modelled open-weekday solar production and synthetic host demand for Escola Pere IV](Project%20Notes/ui_handover/screenshots/after/after-esc_pereiv-production-vs-consumption-open-weekday.png) |
+| Two 540 W panel layout scenarios. These are design estimates, not installed panels. | Example open weekday: solar production is modelled, and school demand uses a synthetic profile. Nearby sharing is not shown in this chart. |
+
+More project detail: [research and evidence](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/research.html) · [AI estimate beta](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/ai-beta.html).
 
 ## Method and evidence
 
