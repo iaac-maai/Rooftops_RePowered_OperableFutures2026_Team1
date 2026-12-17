@@ -304,7 +304,7 @@ def build(out_dir, center_address=CENTER_ADDRESS, radius=SEARCH_RADIUS_M):
     missing = [n for n in range(1, 10) if n not in found]
     if missing:
         print(f"WARNING: blocks {missing} not found. Check roof_test_set.png "
-              f"(grey = checked but left out) and paste this printout to Claude.")
+              f"(grey = checked but left out) and save this printout with the review notes.")
     return rows
 
 

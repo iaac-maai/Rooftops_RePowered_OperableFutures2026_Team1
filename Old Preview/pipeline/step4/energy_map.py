@@ -56,7 +56,7 @@ def read_config(js_text):
         return m.group(1) if m else None
     sql_url = get("SQL_URL")
     if not sql_url:
-        raise SystemExit("config.js has no SQL_URL: the viewer has changed. Paste config.js to Claude.")
+        raise SystemExit("config.js has no SQL_URL: the viewer has changed. Check its current configuration.")
     if sql_url.startswith("//"):
         sql_url = "https:" + sql_url
     return {"sql_url": sql_url, "api_key": get("API_KEY"),

@@ -10,7 +10,7 @@ Reading the table:
 - "typical yr" much lower than "average" for October (ratio well under 100%): the dip comes
   from the weather year PVGIS chose, not from our code.
 - Both about the same: the weather is normal, so the dip comes from steps 3-4 (shade or sun
-  angles) and Claude should look at the code.
+  angles); review those calculations.
 """
 import argparse
 import json
