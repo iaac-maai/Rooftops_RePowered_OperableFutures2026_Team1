@@ -385,7 +385,7 @@ body[data-map-view="sharing"] .map-tint,body[data-map-view="investment"] .map-ti
 .building-option.screening:hover{background:#f7ecd0;border-color:#e0c47f}
 .building-option.screening .building-icon{background:#f3e3bb;color:var(--site-gold)}
 .building-option.screening .example-label{color:#8a6a24;background:#f3e3bb}
-/* ---- 14 Dec 2026: phone layout fixes (390 x 844 audit; UI/ux-phone-14dec-log.md) ---- */
+/* ---- 14 Dec 2026: phone layout fixes (390 x 844 audit; Project Notes/ui_handover/logs/ux-phone-14dec-log.md) ---- */
 .map-under-slot{display:none}
 @media(max-width:500px){
   /* 1. header links: one line each, no arrow, a clear gap (owner view and AI beta share this file) */

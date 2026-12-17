@@ -7,7 +7,7 @@ Writes into data/prices/ (next to where you run it):
 - pvpc_hourly.csv   REE: the regulated PVPC price, every hour, 2023-2025 (EUR/MWh)
 - omie_hourly.csv   OMIE: the day-ahead market price for Spain, 2023-2025 (EUR/MWh)
 
-It takes a few minutes. If one part fails, the other still runs. Send Claude the
+It takes a few minutes. If one part fails, the other still runs. Send the development team the
 printed messages if anything goes wrong.
 """
 import datetime as dt

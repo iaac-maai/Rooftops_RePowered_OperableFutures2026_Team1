@@ -19,10 +19,15 @@ available modelled weekday profiles; other buildings show it only when their
 published case data includes compatible 24-hour profiles. The chart is a view
 of stored model outputs, not a new prediction.
 
+The owner view includes eight worked examples, with CEP9 as the actual case
+study. The AI beta reads precomputed estimates from `data/ai_estimates.json` and
+`data/ai_estimates_bcn.json`; it is not a full site assessment.
+
 The current website has three functional pages: `index.html` (owner view),
 `research.html` (research view) and `ai-beta.html` (AI estimate, beta). `ai-models.html` is a small compatibility
-redirect into the Evidence and tests section of Research. Older standalone UI prototypes
-have been removed so they cannot be mistaken for active website pages.
+redirect to `research.html#ai-models`. Older standalone UI prototypes are in
+[`Old Preview`](../Old%20Preview/README.md). Dated UI and tariff logs are in
+[`Project Notes/ui_handover/logs`](../Project%20Notes/ui_handover/logs/), outside the published website.
 
 From the project root, run:
 
@@ -42,8 +47,6 @@ The checks use Python Playwright (no Node needed). Install the requirements and 
 ```
 
 These smoke checks cover desktop and mobile layouts, key building selections, the research chart, model tab, and fallback states. External fonts and maps are not required for the tests.
-
-Known failure (16 Dec 2026, also on main): `candidates_smoke.py` expects 15 studied buildings, but the list has 26.
 
 Run the local URL and anchor check with `python -m pytest UI/tests/test_local_links.py` from the project root.
 
