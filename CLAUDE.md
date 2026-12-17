@@ -1,6 +1,0 @@
-## Git rules
-- Push ONLY to remote `origin` = https://github.com/iaac-maai/Rooftops_RePowered_OperableFutures2026_Team1 (the group submission repo).
-- Never push to `fork` (github.com/brenosouzasader-arch/rooftops_repowered_v2) or `upstream` (SindhujaDavuluri-IAAC). Those are old and push-disabled.
-- Work on a new branch per task, push it to origin, and merge into main through a pull request on the group repo. Never push straight to main.
-- Never use `git add -A`; add files by path.
-- Do not add assistant attribution, generated-by labels, co-author trailers, or session links to commits, pull request text, or code comments.
