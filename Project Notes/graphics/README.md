@@ -1,6 +1,6 @@
 # Project research graphics
 
-Exported, presentation-ready figures for quick review. Source images remain in their model or pipeline folders; this folder holds convenience copies only.
+Selected research figures and interface images used in the submission. Model plots are convenience copies of generated outputs; interface captures are retained here as README visuals.
 
 | Graphic | Source | Use |
 | --- | --- | --- |
@@ -10,5 +10,7 @@ Exported, presentation-ready figures for quick review. Source images remain in t
 | `a160_orthophoto_review.png` | `Project Notes/references/A160_roof_assessment/A160_latest_imagery_comparison.png` | A160 rooftop reference imagery. |
 | `daria_hourly_shapes_validation.png` | `Models/model_02_demand/daria_reference/pipeline/demand/notebooks/figures/hourly_model/03_barcelona_2025_test.png` | Barcelona-fitted hourly-shape evaluation; see Daria integration notes for limits. |
 | `daria_shapes_vs_engine.png` | `Models/model_02_demand/daria_reference/pipeline/demand/notebooks/figures/hourly_model/02_shapes_goiener_vs_engine.png` | Hourly-shape comparison. |
+| `escola-pereiv-sharing-screen.png` | `UI/index.html` and the published building data | Escola Pere IV screening view; nearby buildings are candidates and the sharing allocation is not run in this image. |
+| `escola-pereiv-hourly-production-demand.png` | `UI/research.html` and `UI/data/hourly/esc_pereiv.json` | Modelled open-weekday solar compared with a synthetic school demand profile. |
 
 Do not present hypothetical roof, generation, or consumption figures as measured installation data. Regenerate model outputs from their documented pipeline commands before using a figure in a final report.

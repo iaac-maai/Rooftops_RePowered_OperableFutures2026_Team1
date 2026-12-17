@@ -10,13 +10,13 @@ The tool combines rooftop geometry and PV production, hourly demand scenarios, s
 
 Escola Pere IV is a worked screening scenario, shown here to make the roof, nearby buildings, and modelled solar profile concrete. CEP9 (Institut Quatre Cantons) remains the project's actual case study. Pere IV is not part of CEP9, and the panels and demand below are modelled scenarios rather than an installed system or investment recommendation.
 
-![Escola Pere IV in the project interface, with the school selected and nearby candidate buildings shown on the map](Project%20Notes/ui_handover/screenshots/after/after-esc_pereiv-sharing-radar-end.png)
+![Escola Pere IV in the project interface, with the school selected and nearby candidate buildings shown on the map](Project%20Notes/graphics/escola-pereiv-sharing-screen.png)
 
 *The map shows candidate neighbours within the screening radius. The sharing allocation has not been run in this screenshot.*
 
 | Roof layout scenarios | Modelled hourly production and school demand |
 | --- | --- |
-| ![Two hypothetical Escola Pere IV panel layouts compared on the usable roof](Pipeline/data/pv/esc_pereiv_blocks_options.png) | ![Modelled open-weekday solar production and synthetic host demand for Escola Pere IV](Project%20Notes/ui_handover/screenshots/after/after-esc_pereiv-production-vs-consumption-open-weekday.png) |
+| ![Two hypothetical Escola Pere IV panel layouts compared on the usable roof](Pipeline/data/pv/esc_pereiv_blocks_options.png) | ![Modelled open-weekday solar production and synthetic host demand for Escola Pere IV](Project%20Notes/graphics/escola-pereiv-hourly-production-demand.png) |
 | Two 540 W panel layout scenarios. These are design estimates, not installed panels. | Example open weekday: solar production is modelled, and school demand uses a synthetic profile. Nearby sharing is not shown in this chart. |
 
 More project detail: [research and evidence](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/research.html) · [AI estimate beta](https://iaac-maai.github.io/Rooftops_RePowered_OperableFutures2026_Team1/ai-beta.html).
@@ -38,7 +38,7 @@ The [experimental AI surrogate](Pipeline/surrogate/README.md) is a separate, fas
 | [`Models`](Models/README.md) | Model references, model-specific tests, and retained evaluation results. |
 | [`Pipeline/surrogate`](Pipeline/surrogate/README.md) | Experimental AI estimator, training, validation and city-scale screening. |
 | [`UI`](UI/README.md) | Owner-facing website, research views, and UI design reference. |
-| [`Project Notes`](Project%20Notes/README.md) | Sources, methods, handovers, project decisions, and exported research graphics. |
+| [`Project Notes`](Project%20Notes/README.md) | Research references, case evidence, methods, and selected project graphics. |
 | [`Sites`](Sites/README.md) | Site configurations used by pipeline commands. |
 | [`Old Preview`](Old%20Preview/README.md) | The first version (V1, Eixample co-investment communities, Oct–Nov 2026), kept for reference. Not used by the pipeline or the website. |
 
@@ -76,5 +76,5 @@ Open `http://localhost:8000`. The owner view, research evidence and AI estimate 
 
 ## Project references
 
-Start with [`Project Notes/references/SOURCES.md`](Project%20Notes/references/SOURCES.md), [`Project Notes/references/DARIA_INTEGRATION.md`](Project%20Notes/references/DARIA_INTEGRATION.md), and the latest handover in [`Project Notes/handovers`](Project%20Notes/handovers/).
+Start with [`Project Notes/references/SOURCES.md`](Project%20Notes/references/SOURCES.md), [`Project Notes/references/DARIA_INTEGRATION.md`](Project%20Notes/references/DARIA_INTEGRATION.md), and the case-specific evidence in [`Project Notes/references`](Project%20Notes/references/).
 
