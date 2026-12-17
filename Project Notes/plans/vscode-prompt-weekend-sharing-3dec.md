@@ -1,6 +1,6 @@
 # VS Code prompt: closed-day schedules and weekend sharing (3 Dec 2026)
 
-Paste everything below the line into Claude in VS Code. It can go before or after the "sharing fixes + 500 m" prompt. If both are pending, do this one first.
+Use everything below the line as the task brief in VS Code. It can go before or after the "sharing fixes + 500 m" prompt. If both are pending, do this one first.
 
 ---
 

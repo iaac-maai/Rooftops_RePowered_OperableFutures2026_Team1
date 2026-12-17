@@ -32,6 +32,10 @@ python -m pytest tests
 
 The focused Daria baseline suite is under `../Models/tests/`; website browser checks are under `../UI/tests/`.
 
+## AI estimate (beta)
+
+[`surrogate/`](surrogate/README.md) approximates the full pipeline using 1,494 completed pipeline runs from 24 buildings and 26,500 generated variants. It is an experimental shortcut for early screening, not a replacement for the detailed steps or independent validation.
+
 ## Demand and model status
 
 Step 05 uses a rule fallback and Daria's aggregate GoiEner hourly shape reference for the current A160 shape experiment. A separate earlier HistGradientBoosting model estimates daily kWh; it is retained as a historical experiment at `../Models/model_02_demand/daily_demand_gradient_boosted/` and is not the active A160 estimator. The 18.5% vs. 21.4% shape comparison is a held-out GoiEner benchmark, not individual-building Barcelona validation.
@@ -40,4 +44,4 @@ Step 06's price forecaster is experimental. Sharing and investment use explicit 
 
 ## Outputs and data readiness
 
-Reproducible intermediate outputs are stored in `Pipeline/data/`; published static-site inputs are in `UI/data/`. Public raw inputs and synthetic profiles are separated under `Datasets/raw/` and `Datasets/synthetic/`. Do not replace missing measured demand with synthetic demand without preserving its source label and eligibility flags.
+Reproducible intermediate outputs are stored in `Pipeline/data/`; published static-site inputs are in `UI/data/`. A fresh checkout omits `data/neighbours/*_legal/demand_hourly.csv`; only tests that require those files skip, with the missing source named in the skip reason. Public raw inputs and synthetic profiles are separated under `Datasets/raw/` and `Datasets/synthetic/`. Do not replace missing measured demand with synthetic demand without preserving its source label and eligibility flags.

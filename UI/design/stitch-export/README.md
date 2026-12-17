@@ -17,4 +17,4 @@ Regenerate screenshots from the project root with:
 .venv\Scripts\python.exe UI/design/export_stitch_previews.py
 ```
 
-The captures include the live 3D map and are ready for import. This session does not have a Stitch upload connector, so they have not been added to the external project. Current editable screen references are in `../stitch-reference/`.
+The captures include the live 3D map and are ready for import. This session does not have a Stitch upload connector, so they have not been added to the external project. These captures represent a historical UI snapshot; the live static files are the authoritative interface. Editable screen reference files are not included in this repository.

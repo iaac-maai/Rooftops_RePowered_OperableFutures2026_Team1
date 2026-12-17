@@ -11,7 +11,7 @@ hours saved by step08 hourly_arrays.py); the old price-ratio estimate is still r
 hourly" for B, C and B+C and to apply the switch rule: every hourly NPV within SWITCH_TOLERANCE of its estimate.
 Outputs go to data/roi_whatif/<run>_<tariff>; the table is printed and written to --md.
 
-    python -m step08_compare_investment.tariff_whatif --md ../UI/dec8-tariff-whatif.md
+    python -m step08_compare_investment.tariff_whatif --md "../Project Notes/ui_handover/logs/dec8-tariff-whatif.md"
 """
 import argparse
 import json

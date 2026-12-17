@@ -4,7 +4,7 @@
 
 It reads the output folders that the earlier steps wrote (data\\host\\<name>,
 data\\prices, data\\battery\\<name>, data\\neighbours\\<name>, data\\sharing\\<name>,
-data\\investment\\<name>) and docs\\SOURCES.md, and writes ..\\website\\data\\site_data.json.
+data\\investment\\<name>) and ..\\Project Notes\\references\\SOURCES.md, and writes ..\\UI\\data\\site_data.json.
 
 The website only reads that file: it does no modelling of its own, except the
 guest-price slider, which uses the same formula as step 08 (owner_total_at_discount).

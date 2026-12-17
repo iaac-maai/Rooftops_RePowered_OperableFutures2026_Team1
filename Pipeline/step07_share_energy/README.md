@@ -117,5 +117,5 @@ The fields the website already reads are kept: `ranking` (now the greedy order, 
 
 **Checks** (in the code and the tests): beta â‰¥ 0, betas add up to 1 in every hour with output, used + excess = output, nobody gets more than it uses.
 
-Sources for the rules: RD 244/2019, consolidated text (BOE); CEP9 presentation. See [Project Notes/references/SOURCES.md](../../Project Notes/references/SOURCES.md).
+Sources for the rules: RD 244/2019, consolidated text (BOE); CEP9 presentation. See [Project Notes/references/SOURCES.md](../../Project%20Notes/references/SOURCES.md).
 

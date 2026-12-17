@@ -1,6 +1,6 @@
 # Handover: Breno to Sindhuja, 3 Dec 2026 (evening)
 
-Breno wrote this with Claude's help, at the end of 3 Dec. Everything below was true at 18:50 on 3 Dec. "ASSUMPTION" marks numbers without a source.
+Handover from Breno at the end of 3 Dec. Everything below was true at 18:50 on 3 Dec. "ASSUMPTION" marks numbers without a source.
 
 ## 1. Where the work is
 

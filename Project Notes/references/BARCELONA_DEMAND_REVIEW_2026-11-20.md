@@ -3,7 +3,7 @@
 **Later clarification, 2 December 2026:** Daria confirms that her Barcelona
 postcode electricity data is measured Barcelona Open Data, not Swiss data. The
 Swiss source belongs to a separate A160 neighbour demand model. See
-[Daria's 2025 cleaning and sector-label notes](../docs/sources/DARIA_BARCELONA_ELECTRICITY_2025.md).
+[Daria's 2025 cleaning and sector-label notes](DARIA_BARCELONA_ELECTRICITY_2025.md).
 
 ## Inputs
 

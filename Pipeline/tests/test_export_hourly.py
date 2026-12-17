@@ -159,7 +159,10 @@ def test_partners_demand_is_the_sum_of_the_default_partners(path):
         assert d["partner_demand_note"].startswith("Partners' hourly use not exported yet")
         return
     from step07_share_energy.candidates import read_demand
-    others = read_demand(export_hourly.HERE / d["partner_demand_source"])
+    source = export_hourly.HERE / d["partner_demand_source"]
+    if not source.is_file():
+        pytest.skip(f"Partner demand source not included in this checkout: {d['partner_demand_source']}")
+    others = read_demand(source)
     for s in d["scenarios"]:
         ids = d["partners_default"][s]
         year = np.array(d["partners_demand_kwh"][s])

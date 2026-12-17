@@ -433,8 +433,13 @@ def main():
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.route('https://**/*', lambda route: route.abort())
                 page.goto(f'http://127.0.0.1:{server.server_port}/', wait_until='domcontentloaded')
-                # 2 development cases + 8 offices + 5 schools and sports centres (3 Dec 2026)
-                expect(page.locator('#building-list button')).to_have_count(15)
+                # The owner list combines studied roofs and additional candidates without duplicate IDs.
+                studied = json.loads((WEB / 'data' / 'buildings.json').read_text(encoding='utf-8'))['buildings']
+                candidates = json.loads((WEB / 'data' / 'candidate_offices.json').read_text(encoding='utf-8'))['buildings']
+                expected_ids = {b['id'] for b in studied + candidates}
+                buttons = page.locator('#building-list .building-option')
+                expect(buttons).to_have_count(len(expected_ids))
+                assert set(buttons.evaluate_all('buttons => buttons.map(b => b.dataset.id)')) == expected_ids
                 # the 5 surplus hosts (3 Dec 2026): 4 layouts each with its own sharing and money, legal no fee first
                 for bid, search, sports, beach in (('cem_marbella', 'Mar Bella', True, True), ('cem_bogatell', 'Complex Esportiu Municipal Bogatell', True, False),
                                                    ('esc_bogatell', 'Escola Bogatell', False, False), ('esc_pereiv', 'Pere IV', False, False),

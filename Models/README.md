@@ -8,4 +8,6 @@ The executable model steps live in [`Pipeline`](../Pipeline/README.md), where in
 | `model_02_demand` | `Pipeline/step05_forecast_demand/`; Daria reference and a historical daily-demand artifact in this folder | The active hourly shape is GoiEner type average calibrated with Barcelona aggregates. The earlier daily-use model is experimental and not used for A160 because its target-building inputs are missing. |
 | `model_03_sharing_and_investment` | `Pipeline/step07_share_energy/` and `Pipeline/step08_compare_investment/` | Allocation/optimisation and financial scenario calculations; no autonomous agreement or transaction. |
 
+The separate [AI surrogate](../Pipeline/surrogate/README.md) learns pipeline outputs for fast screening. The final training set contains 1,494 completed pipeline runs across 24 buildings and 26,500 generated variants; its accuracy is assessed against pipeline results, not measured building performance.
+
 `tests/` contains reference/model-specific checks; the active end-to-end pipeline test suite remains in `Pipeline/tests/` to keep its execution context intact. `results/` holds research comparisons. Other generated step outputs remain under `Pipeline/data/` because the pipeline reads and writes them there.

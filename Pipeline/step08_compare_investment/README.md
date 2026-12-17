@@ -1,4 +1,4 @@
-﻿# Step 08: Compare investment
+# Step 08: Compare investment
 
 **Question this step answers:** the owner pays for the panels. What is the best thing to do with the solar the host doesn't use itself, and does it pay back over 25 years?
 
@@ -27,7 +27,7 @@ All options use the same panels. `roi.py` simulates nothing: it reads what steps
 - `wired`: a cable from the host to the guests. Extra cost: cable length Ã— (cable + trench and repaving per metre), plus **one connection kit per guest building**: a block of 30 homes is one building, one kit. Cable length = `--cable-m`, or by default the sum of the guests' straight-line distances Ã— 1.3 (**ASSUMPTION**: streets aren't straight).
 
 **Since 2 Dec 2026 the two routes use different kWh**, not only different costs:
-- **legal**: fixed shares every hour, from step 07 `fixed_shares.py`. `roi.py` refuses a legal run unless `--sharing-dir` holds a `fixed_share_summary.json` whose shares have a source (`allocation_method` "verified_fixed_coefficients") or come from the stated host-first rule ("assumed_fixed_coefficients", ASSUMPTION, 2 Dec 2026; A160). The summary records which one in `sharing_allocation_method` and `sharing_shares_source`. A160's results for low, base and high are in [`Project Notes/references/A160_INTEGRATION_2DEC.md`](../../Project Notes/references/A160_INTEGRATION_2DEC.md). The battery agent's file is refused, because its hourly split needs wires. A, B, C and REF then rest on one rule: A = host share 1, C = host share 1 plus a battery, B = the agreed shares, REF = the agreed shares given for free.
+- **legal**: fixed shares every hour, from step 07 `fixed_shares.py`. `roi.py` refuses a legal run unless `--sharing-dir` holds a `fixed_share_summary.json` whose shares have a source (`allocation_method` "verified_fixed_coefficients") or come from the stated host-first rule ("assumed_fixed_coefficients", ASSUMPTION, 2 Dec 2026; A160). The summary records which one in `sharing_allocation_method` and `sharing_shares_source`. A160's results for low, base and high are in [`Project Notes/references/A160_INTEGRATION_2DEC.md`](../../Project%20Notes/references/A160_INTEGRATION_2DEC.md). The battery agent's file is refused, because its hourly split needs wires. A, B, C and REF then rest on one rule: A = host share 1, C = host share 1 plus a battery, B = the agreed shares, REF = the agreed shares given for free.
 - **wired**: the battery agent's hourly split (host first, then guests), as before.
 - Before 2 Dec 2026 the legal route used the battery agent's kWh too (**ASSUMPTION** of hourly coefficients). Those runs are kept locally in `data\roi\cep9_legal_flexible_historical` and `data\roi\cep9_legal_fee0_flexible_historical`.
 
@@ -65,7 +65,7 @@ Replacements: the inverter once in year 13; a battery every whole number of year
 
 ## The costs (`costs.csv`)
 
-One row per cost: `key, value, unit, low, high, source, status`. `status` is `sourced` or `ASSUMPTION`. Full links are in [Project Notes/references/SOURCES.md](../../Project Notes/references/SOURCES.md), section "Costs for the 25-year return". Keep the column names when you edit it (Sindhu will improve the values).
+One row per cost: `key, value, unit, low, high, source, status`. `status` is `sourced` or `ASSUMPTION`. Full links are in [Project Notes/references/SOURCES.md](../../Project%20Notes/references/SOURCES.md), section "Costs for the 25-year return". Keep the column names when you edit it (Sindhu will improve the values).
 
 | Cost | Value (low-high) | Status and source |
 |---|---|---|

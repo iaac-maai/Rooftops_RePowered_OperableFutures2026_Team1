@@ -85,7 +85,7 @@ Labels: modelled = our pipeline; measured = reported by CEP9; ASSUMPTION = no so
   Unit tests: one hour per season, a Sunday, 6 January, a holiday. `--tariff 3.0td` writes an extra price file.
 - `roi.py --tariff pvpc|3.0td --taxes --host-kind --retail-margin`; the default output is unchanged (checked).
   ASSUMPTION: options B/C/B+C (priced with PVPC in steps 06-07) get their host savings scaled by the 3.0TD/PVPC ratio.
-- `tariff_whatif.py` writes `Pipeline/data/roi_whatif/` and `UI/dec8-tariff-whatif.md` (13 s). UI defaults and exported
+- `tariff_whatif.py` writes `Pipeline/data/roi_whatif/` and `Project Notes/ui_handover/logs/dec8-tariff-whatif.md` (13 s). UI defaults and exported
   website files unchanged.
 
 | Building (default run) | VAT | Tariff | Mean price EUR/kWh | Energy bill without solar EUR/yr | Power term EUR/yr | Own-use savings EUR/yr | NPV EUR (option) | Discounted payback | NPV vs PVPC |
@@ -132,7 +132,7 @@ rerunning those steps. Missing, for all 5 showcase default runs:
 - step 07 sharing (option B): `data/sharing/{cep9_fixed, a160__closed_base_hourly, p180__closed_base_hourly,
   esc_pereiv__closed_base_hourly, esc_bogatell__closed_base_hourly}` hold only `fixed_share_summary.json` (plus
   `hourly_coefficients.csv` and `partner_subsets.json`): no hourly host self-use or kWh per guest.
-`UI/dec8-tariff-whatif.md` and its ratio ASSUMPTION note are unchanged. **Still to do:** save the hourly arrays
+`Project Notes/ui_handover/logs/dec8-tariff-whatif.md` and its ratio ASSUMPTION note are unchanged. **Still to do:** save the hourly arrays
 (or replay them, as `export_hourly.sharing_hours` already does for step 7, checked against the yearly kWh), then
 reprice. Possible route: add the replay for step 06's battery dispatch too.
 
@@ -195,7 +195,7 @@ host saving equal to the euro, discharge = cycles x usable kWh within the 0.1-cy
 ## Step 2. 3.0TD hour by hour (Part A): done. Switch rule FAILED, so Part D NOT run
 `roi.py --hourly-arrays`: options B and C priced every hour from those files (check: with PVPC + taxes it gives the
 ratio runs back, C within EUR 7). Guests over 10 kW (peak hourly kWh per dwelling, ASSUMPTION) on 3.0TD, CEP9's homes
-(0.6 kW each) and one Bogatell guest (1.3 kW) on PVPC 2.0TD; guests before taxes. `UI/dec8-tariff-whatif.md`
+(0.6 kW each) and one Bogatell guest (1.3 kW) on PVPC 2.0TD; guests before taxes. `Project Notes/ui_handover/logs/dec8-tariff-whatif.md`
 rewritten with the column "NPV ratio estimate -> hourly"; the ratio note is gone.
 
 | Building | B: ratio estimate -> hourly | C: ratio estimate -> hourly |

@@ -1,8 +1,8 @@
-"""Test-site settings. One JSON file per candidate site in ../sites/.
+"""Test-site settings. One JSON file per candidate site in ../Sites/.
 
 The code never assumes a site: every step that needs a place reads it from here
 (or from its own --lat/--lon/--postal options). To switch test site, pass a
-different --site name. To add a site, copy one of the JSON files in ../sites/.
+different --site name. To add a site, copy one of the JSON files in ../Sites/.
 
     from sites import load_site
     site = load_site("upc_campus_nord")
@@ -11,7 +11,7 @@ different --site name. To add a site, copy one of the JSON files in ../sites/.
 import json
 from pathlib import Path
 
-SITES_DIR = Path(__file__).resolve().parent.parent / "sites"
+SITES_DIR = Path(__file__).resolve().parent.parent / "Sites"
 
 
 def site_names():

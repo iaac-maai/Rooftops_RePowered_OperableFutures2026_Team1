@@ -1,4 +1,4 @@
-// Phone layout check (14 Dec 2026, UI/ux-phone-14dec-log.md).
+// Phone layout check (14 Dec 2026, Project Notes/ui_handover/logs/ux-phone-14dec-log.md).
 // Opens every page at iPhone 13 size (390 x 844) and at 360 x 740, waits 5 s, then checks:
 //   (a) the page does not scroll sideways,
 //   (b) no two visible leaf text elements overlap by more than 3 px in both directions,

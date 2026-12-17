@@ -4,7 +4,7 @@
 
 It sits between step 05 (how much each building uses, hour by hour) and step 07 (which neighbours join), because the battery belongs to the roof owner and is first sized for the host alone. Step 07 checks the size again once the guests are known.
 
-Every number below comes from a source in [Project Notes/references/SOURCES.md](../../Project Notes/references/SOURCES.md) or is marked **ASSUMPTION**.
+Every number below comes from a source in [Project Notes/references/SOURCES.md](../../Project%20Notes/references/SOURCES.md) or is marked **ASSUMPTION**.
 
 ## Why prices matter (and why Barcelona has them)
 
